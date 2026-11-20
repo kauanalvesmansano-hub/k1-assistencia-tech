@@ -1,0 +1,52 @@
+name: Build APK
+
+# Gera o APK do K1 Assistência Tech nos servidores do GitHub (que já têm o
+# Android SDK). Roda a cada push na branch main e publica o APK como Release.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Gerar projeto Android (Expo prebuild)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar APK (debug)
+        run: cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Guardar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: k1-assistencia-tech-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar APK no Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-build${{ github.run_number }}
+          name: K1 Assistência Tech v1.0.0 (build ${{ github.run_number }})
+          files: android/app/build/outputs/apk/debug/app-debug.apk
