@@ -50,3 +50,50 @@ jobs:
           tag_name: v1.0.0-build${{ github.run_number }}
           name: K1 Assistência Tech v1.0.0 (build ${{ github.run_number }})
           files: android/app/build/outputs/apk/debug/app-debug.apk
+
+  build-windows:
+    runs-on: windows-latest
+    needs: build
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependências do app
+        run: npm install
+
+      - name: Instalar dependências web do Expo
+        run: npx expo install react-dom react-native-web @expo/metro-runtime
+
+      - name: Exportar o app como site estático (Expo web)
+        run: npx expo export -p web --output-dir dist
+
+      - name: Copiar o site estático para dentro do Electron
+        shell: bash
+        run: |
+          rm -rf electron/dist
+          cp -r dist electron/dist
+
+      - name: Instalar dependências do Electron
+        run: cd electron && npm install
+
+      - name: Compilar o programa para Windows (.exe)
+        run: cd electron && npx electron-builder --win --publish never
+
+      - name: Guardar o instalador e a versão portátil como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: k1-assistencia-tech-windows
+          path: |
+            electron/release/*.exe
+
+      - name: Publicar o programa para Windows no mesmo Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-build${{ github.run_number }}
+          name: K1 Assistência Tech v1.0.0 (build ${{ github.run_number }})
+          files: electron/release/*.exe
