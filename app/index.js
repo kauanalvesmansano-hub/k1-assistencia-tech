@@ -35,6 +35,9 @@ export default function Home() {
       <Link href="/minhas-os" asChild>
         <Button title="Minhas OS" variant="ghost" />
       </Link>
+      <Link href="/transmitir-tela" asChild>
+        <Button title="Transmitir Tela (Diagnóstico)" variant="ghost" />
+      </Link>
       <Link href="/trial" asChild>
         <Button title="Assinatura / Teste grátis" variant="ghost" />
       </Link>
