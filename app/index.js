@@ -32,6 +32,12 @@ export default function Home() {
       <Link href="/nova-os" asChild>
         <Button title="+ Nova Ordem de Serviço" />
       </Link>
+      <Link href="/diagnostico" asChild>
+        <Button title="Diagnóstico (USB)" variant="ghost" />
+      </Link>
+      <Link href="/desbloqueio" asChild>
+        <Button title="Desbloqueio" variant="ghost" />
+      </Link>
       <Link href="/minhas-os" asChild>
         <Button title="Minhas OS" variant="ghost" />
       </Link>

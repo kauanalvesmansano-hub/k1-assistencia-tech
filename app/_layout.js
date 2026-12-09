@@ -16,6 +16,8 @@ export default function Layout() {
       >
         <Stack.Screen name="index" options={{ title: 'K1 Assistência Tech' }} />
         <Stack.Screen name="nova-os" options={{ title: 'Nova Ordem de Serviço' }} />
+        <Stack.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
+        <Stack.Screen name="desbloqueio" options={{ title: 'Desbloqueio' }} />
         <Stack.Screen name="minhas-os" options={{ title: 'Minhas OS' }} />
         <Stack.Screen name="transmitir-tela" options={{ title: 'Transmitir Tela' }} />
         <Stack.Screen name="trial" options={{ title: 'Assinatura' }} />
