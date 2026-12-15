@@ -8,8 +8,23 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0a0a0e",
     "android": {
-      "package": "com.k1.assistenciatech"
+      "package": "com.k1.assistenciatech",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      }
     },
-    "plugins": ["expo-router"]
+    "plugins": [
+      "expo-router"
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "web": {
+      "favicon": "./assets/icon.png"
+    }
   }
 }
