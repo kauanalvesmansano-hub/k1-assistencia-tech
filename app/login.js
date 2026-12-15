@@ -10,13 +10,35 @@ export default function Login() {
   const [msg, setMsg] = useState('');
   const [carregando, setCarregando] = useState(false);
 
+  const ERROS = {
+    'Invalid login credentials': 'E-mail ou senha incorretos.',
+    'Email not confirmed': 'Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).',
+    'User already registered': 'Este e-mail já tem conta. Toque em Entrar.',
+    'Anonymous sign-ins are disabled': 'Preencha o e-mail e a senha.',
+  };
+  const traduz = (m) => ERROS[m] || (/rate limit/i.test(m) ? 'Muitas tentativas. Aguarde alguns minutos e tente de novo.'
+    : /at least 6/i.test(m) ? 'A senha precisa ter pelo menos 6 caracteres.'
+    : /invalid.*email|email.*invalid/i.test(m) ? 'E-mail inválido.' : m);
+
   async function entrar(criar) {
-    setMsg(''); setCarregando(true);
-    const f = criar ? sb.auth.signUp : sb.auth.signInWithPassword;
-    const { data, error } = await f.call(sb.auth, { email: email.trim(), password: senha });
+    setMsg('');
+    const e = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return setMsg('Digite um e-mail válido.');
+    if (senha.length < 6) return setMsg('A senha precisa ter pelo menos 6 caracteres.');
+    setCarregando(true);
+    const { data, error } = criar
+      ? await sb.auth.signUp({ email: e, password: senha, options: { emailRedirectTo: 'k1tech://login' } })
+      : await sb.auth.signInWithPassword({ email: e, password: senha });
     setCarregando(false);
-    if (error) return setMsg(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message);
-    if (criar && !data.session) setMsg('Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre.');
+    if (error) return setMsg(traduz(error.message));
+    if (criar && !data.session) setMsg('Conta criada! Abra o e-mail de confirmação NO CELULAR e toque no link — o app abre já confirmado. Depois é só entrar.');
+  }
+
+  async function reenviar() {
+    const e = email.trim().toLowerCase();
+    if (!e) return setMsg('Digite seu e-mail acima.');
+    const { error } = await sb.auth.resend({ type: 'signup', email: e, options: { emailRedirectTo: 'k1tech://login' } });
+    setMsg(error ? traduz(error.message) : 'E-mail de confirmação reenviado. Veja também a pasta de spam.');
   }
 
   return (
@@ -29,9 +51,10 @@ export default function Login() {
       {!configurado && <Text style={styles.erro}>App sem Supabase configurado. Cadastre os Secrets no GitHub (veja o README).</Text>}
       <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="voce@email.com" />
       <Field label="Senha" value={senha} onChangeText={setSenha} secureTextEntry placeholder="mínimo 6 caracteres" />
-      {msg ? <Text style={styles.erro}>{msg}</Text> : null}
+      {msg ? <Text style={[styles.erro, /criada|reenviado|confirmada/.test(msg) && { color: C.green }]}>{msg}</Text> : null}
       <Button title={carregando ? 'Aguarde…' : 'Entrar'} onPress={() => entrar(false)} />
       <Button title="Criar conta" variant="ghost" onPress={() => entrar(true)} />
+      <Button title="Reenviar e-mail de confirmação" variant="ghost" onPress={reenviar} />
     </Screen>
   );
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { C } from '../src/theme';
+import * as Linking from 'expo-linking';
 import { sb } from '../src/supabase';
 
 export default function Layout() {
@@ -12,7 +13,15 @@ export default function Layout() {
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setSessao(data.session));
     const { data } = sb.auth.onAuthStateChange((_e, s) => setSessao(s));
-    return () => data.subscription.unsubscribe();
+    // link de confirmação do e-mail (k1tech://login#access_token=...): já entra na conta
+    const abrirLink = (url) => {
+      if (!url || !url.includes('access_token')) return;
+      const p = Object.fromEntries(url.split(/[#?]/).slice(1).join('&').split('&').map((x) => x.split('=').map(decodeURIComponent)));
+      if (p.access_token && p.refresh_token) sb.auth.setSession({ access_token: p.access_token, refresh_token: p.refresh_token });
+    };
+    Linking.getInitialURL().then(abrirLink);
+    const sub = Linking.addEventListener('url', ({ url }) => abrirLink(url));
+    return () => { data.subscription.unsubscribe(); sub.remove(); };
   }, []);
 
   useEffect(() => {
