@@ -1,0 +1,125 @@
+// IA própria da K1 — classificador Naive Bayes treinado com as frases da tabela ia_treino.
+// Não usa nenhuma IA de fora: aprende só com os exemplos que você cadastra.
+
+export function normalizar(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+const PARADAS = new Set('a o as os um uma de da do das dos e em no na nos nas pra para por com que se me te eu voce vc vcs ai la ja so tb tambem ta esta isso esse essa'.split(' '));
+function raiz(p) { // "stemming" simples para português
+  return p.replace(/(mente|coes|cao|oes|ões|s)$/, '').slice(0, 7);
+}
+const GIRIAS = { vcs: 'voces', vc: 'voce', tao: 'estao', q: 'que', oq: 'que', cel: 'celular', tel: 'telefone', celu: 'celular', obg: 'obrigado', vlw: 'valeu', blz: 'beleza', hj: 'hoje', amanha: 'amanha', end: 'endereco', loc: 'localizacao', qnt: 'quanto', qto: 'quanto', fds: 'sabado' };
+export function tokens(t) {
+  return normalizar(t).split(' ').map((p) => GIRIAS[p] || p).filter((p) => p && !PARADAS.has(p)).map(raiz);
+}
+
+export function treinar(exemplos) { // exemplos: [{intencao, frase}]
+  const m = { classes: {}, vocab: new Set(), total: 0 };
+  for (const { intencao, frase } of exemplos) {
+    const c = (m.classes[intencao] ||= { docs: 0, palavras: {}, n: 0 });
+    c.docs++; m.total++;
+    for (const w of tokens(frase)) { c.palavras[w] = (c.palavras[w] || 0) + 1; c.n++; m.vocab.add(w); }
+  }
+  return m;
+}
+
+export function classificar(m, texto) {
+  const ws = tokens(texto);
+  const conhecidas = ws.filter((w) => m.vocab.has(w));
+  if (!conhecidas.length) return { intencao: null, confianca: 0 };
+  const V = m.vocab.size, pont = {};
+  for (const [nome, c] of Object.entries(m.classes)) {
+    let s = Math.log(c.docs / m.total);
+    for (const w of conhecidas) s += Math.log(((c.palavras[w] || 0) + 1) / (c.n + V));
+    pont[nome] = s;
+  }
+  const max = Math.max(...Object.values(pont));
+  const exp = Object.fromEntries(Object.entries(pont).map(([k, v]) => [k, Math.exp(v - max)]));
+  const soma = Object.values(exp).reduce((a, b) => a + b, 0);
+  const [intencao, p] = Object.entries(exp).sort((a, b) => b[1] - a[1])[0];
+  // pouca palavra conhecida = menos confiança
+  const cobertura = conhecidas.length / ws.length;
+  return { intencao, confianca: (p / soma) * (0.7 + 0.3 * cobertura) };
+}
+
+// ---------- horário ----------
+export const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+const NOME_DIA = { dom: 'domingo', seg: 'segunda', ter: 'terça', qua: 'quarta', qui: 'quinta', sex: 'sexta', sab: 'sábado' };
+const hm = (s) => { const [h, mi] = s.split(':').map(Number); return h * 60 + (mi || 0); };
+const fmt = (s) => { const [h, mi] = s.split(':'); return mi && mi !== '00' ? `${+h}h${mi}` : `${+h}h`; };
+function faixa(v) { // "08:00-18:00" ou "08:00-12:00,13:30-18:00"
+  if (!v) return [];
+  return String(v).split(',').map((f) => f.trim().split('-')).filter((x) => x.length === 2).map(([a, b]) => ({ a: a.trim(), b: b.trim() }));
+}
+export function agoraSP(data = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+    .formatToParts(data).map((x) => [x.type, x.value]));
+  const dia = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[p.weekday];
+  return { dia, min: (+p.hour % 24) * 60 + +p.minute };
+}
+export function situacaoHorario(horarios, data = new Date()) {
+  const { dia, min } = agoraSP(data);
+  const hoje = faixa(horarios?.[DIAS[dia]]);
+  const atual = hoje.find((f) => min >= hm(f.a) && min < hm(f.b));
+  if (atual) return { aberto: true, texto: `Estamos *abertos* agora, até as ${fmt(atual.b)}.` };
+  const maisTarde = hoje.find((f) => min < hm(f.a));
+  if (maisTarde) return { aberto: false, texto: `Estamos *fechados* agora. Abrimos hoje às ${fmt(maisTarde.a)}.` };
+  for (let i = 1; i <= 7; i++) {
+    const d = DIAS[(dia + i) % 7], f = faixa(horarios?.[d])[0];
+    if (f) return { aberto: false, texto: `Estamos *fechados* agora. Abrimos ${i === 1 ? `amanhã (${NOME_DIA[d]})` : NOME_DIA[d]} às ${fmt(f.a)}.` };
+  }
+  return { aberto: false, texto: 'No momento estamos sem horário de atendimento cadastrado.' };
+}
+export function tabelaHorario(horarios) {
+  const linhas = [];
+  for (const d of ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom']) {
+    const f = faixa(horarios?.[d]);
+    linhas.push(`${NOME_DIA[d][0].toUpperCase() + NOME_DIA[d].slice(1)}: ${f.length ? f.map((x) => `${fmt(x.a)} às ${fmt(x.b)}`).join(' e ') : 'fechado'}`);
+  }
+  return linhas.join('\n');
+}
+
+// ---------- respostas ----------
+const NOME_ST = { aguardando: 'Aguardando atendimento', aguardando_peca: 'Aguardando peça', manutencao: 'Em manutenção', realizado: 'Serviço realizado — *pronto para retirada*', entregue: 'Entregue' };
+const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+const num = (n) => String(n).padStart(4, '0');
+export const MENU = 'Posso te ajudar com:\n1️⃣ Horário de funcionamento\n2️⃣ Status da sua OS\n3️⃣ Endereço da loja\n4️⃣ Preços\n5️⃣ Falar com o técnico';
+const ATALHO = { '1': 'horario', '2': 'status_os', '3': 'localizacao', '4': 'preco', '5': 'humano' };
+
+export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
+  const n = normalizar(texto);
+  let { intencao, confianca } = ATALHO[n] ? { intencao: ATALHO[n], confianca: 1 } : classificar(modelo, texto);
+  if (!intencao || confianca < 0.35) return { intencao: null, confianca, resposta: `Desculpe, não entendi muito bem 😅\n${MENU}`, humano: false };
+  const L = loja || {};
+  const H = situacaoHorario(L.horarios, agora);
+  let r = '', humano = false;
+  switch (intencao) {
+    case 'saudacao': r = `Olá! 👋 Aqui é a ${L.nome || 'K1 Assistência Técnica'}. ${H.texto}\n${MENU}`; break;
+    case 'aberto_agora': r = H.texto; break;
+    case 'horario': r = `${H.texto}\n\n*Horário de atendimento:*\n${tabelaHorario(L.horarios)}`; break;
+    case 'localizacao':
+      r = L.endereco ? `📍 Estamos em: *${L.endereco}*${L.maps_link ? `\nMapa: ${L.maps_link}` : ''}\n${H.texto}` : 'Vou confirmar o endereço com o técnico e já te passo.'; break;
+    case 'status_os': {
+      const abertas = (ordens || []).filter((o) => o.status !== 'entregue');
+      const lista = abertas.length ? abertas : (ordens || []).slice(0, 1);
+      if (!lista.length) { r = 'Não encontrei nenhuma ordem de serviço com este número de WhatsApp. Se o aparelho foi deixado com outro telefone, me diga o número da OS ou o nome de quem deixou.'; humano = false; break; }
+      r = lista.slice(0, 3).map((o) => `📱 *OS #${num(o.numero)}* — ${(o.marca || '') + ' ' + o.aparelho}\nStatus: ${NOME_ST[o.status] || o.status}${o.status === 'realizado' && +o.valor ? `\nValor: ${reais(o.valor)}` : ''}${o.realizados && ['realizado', 'entregue'].includes(o.status) ? `\nServiço: ${o.realizados}` : ''}`).join('\n\n');
+      if (lista.some((o) => o.status === 'realizado')) r += `\n\nPode vir buscar! ${H.texto}`;
+      break;
+    }
+    case 'preco': {
+      const linhas = String(L.tabela_precos || '').split('\n').filter(Boolean);
+      const ws = tokens(texto).filter((w) => w.length > 2 && !['quant', 'cust', 'valor', 'prec', 'fica', 'cobra', 'troca', 'tro'].includes(w));
+      const achou = linhas.filter((l) => { const lt = tokens(l); return ws.some((w) => lt.includes(w)); });
+      r = achou.length ? `Valores:\n${achou.slice(0, 5).join('\n')}\n\nO valor final pode mudar depois da avaliação do aparelho.`
+        : 'O valor depende do modelo e da avaliação do aparelho. Me diga o *modelo do celular* e o *defeito* que eu passo para o técnico, ou traga o aparelho para um orçamento sem compromisso.';
+      break;
+    }
+    case 'garantia': r = `Nossos serviços têm garantia${L.info_extra ? '. ' + L.info_extra : ' de 90 dias'}.`; break;
+    case 'agradecimento': r = 'Nós que agradecemos! 🐺 Qualquer coisa é só chamar.'; break;
+    case 'humano': r = 'Certo! Já chamei o técnico, ele vai te responder por aqui assim que puder. 👍'; humano = true; break;
+    default: r = MENU;
+  }
+  return { intencao, confianca, resposta: r, humano };
+}

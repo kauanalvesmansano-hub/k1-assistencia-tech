@@ -58,19 +58,23 @@ DATA_RULES.md   regras de dados do cliente (LGPD)
 5. Faça um build (push na `main` ou *Run workflow*), instale o APK e **crie sua conta** no app.
 6. Supabase > **Authentication > Users**: copie o **UID** da sua conta (vai no robô).
 
-### 2. IA grátis (Groq)
-Crie a chave em https://console.groq.com/keys (grátis, sem cartão).
+### 2. IA própria da K1 (já está no ar)
+- Roda no próprio Supabase (Edge Function `k1-ia`), sem nenhuma IA de fora e sem custo.
+- É um classificador treinado com frases de exemplo (tabela `ia_treino`). Responde: está aberto/fechado agora,
+  horário da semana, endereço + mapa, status da OS pelo WhatsApp do cliente, preços (da tabela da loja), garantia
+  e chama o técnico quando pedem.
+- No app: **Loja e WhatsApp > Treinar a IA** — ensine frases novas e veja as mensagens que ela não entendeu.
 
 ### 3. Robô do WhatsApp na nuvem (Render — grátis)
 1. https://render.com > **New > Web Service** > conecte este repositório.
 2. **Root Directory:** `whatsapp-bot` · **Runtime:** Node · **Build:** `npm install` · **Start:** `npm start` · plano **Free**.
 3. **Environment**: cadastre as variáveis do arquivo `whatsapp-bot/.env.example`
-   (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY` = chave **service_role**, `LOJA_DONO` = seu UID, `GROQ_API_KEY`, `QR_SENHA`).
+   (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY` = chave **service_role**, `LOJA_DONO` = seu UID, `QR_SENHA`).
 4. Depois do deploy, abra `https://SEU-ROBO.onrender.com/qr?senha=SUA_QR_SENHA` e leia o QR Code no WhatsApp
    (**Aparelhos conectados > Conectar aparelho**). A sessão fica salva no Supabase: ao reiniciar não pede QR de novo.
 5. O plano grátis do Render "dorme" depois de 15 min sem acesso. Para ficar 24h: crie um monitor grátis em
    https://uptimerobot.com (HTTP, a cada 5 min) apontando para `https://SEU-ROBO.onrender.com/`.
-6. No app: **Loja e WhatsApp** > preencha endereço, horário, tabela de preços e o link do QR.
+6. No app: **Loja e WhatsApp** > preencha endereço, horários da semana, tabela de preços e o link do QR.
 
 ### Como funciona
 - Mudou o status da OS no app → o banco coloca o aviso na fila → o robô envia em ~20 s a 1 min, simulando "digitando…".

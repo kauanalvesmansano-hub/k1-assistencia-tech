@@ -38,6 +38,7 @@ export default function Layout() {
         <Stack.Screen name="nova-os" options={{ title: 'Ordem de Serviço' }} />
         <Stack.Screen name="os/[id]" options={{ title: 'Ordem de Serviço' }} />
         <Stack.Screen name="financeiro" options={{ title: 'Financeiro' }} />
+        <Stack.Screen name="treinar-ia" options={{ title: 'Treinar a IA' }} />
         <Stack.Screen name="loja" options={{ title: 'Loja e WhatsApp' }} />
         <Stack.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
         <Stack.Screen name="desbloqueio" options={{ title: 'Desbloqueio' }} />

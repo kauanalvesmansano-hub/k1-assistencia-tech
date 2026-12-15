@@ -1,0 +1,11 @@
+{
+"saudacao":["oi","ola","bom dia","boa tarde","boa noite","oi tudo bem","e ai","opa","oie","salve","ola bom dia tudo bem"],
+"aberto_agora":["ta aberto","esta aberto agora","voces estao abertos","ja abriu","ainda ta aberto","ta funcionando agora","ja fechou","estao fechados","abre hoje","vai abrir hoje","esta funcionando hoje","ta atendendo agora"],
+"horario":["qual o horario","que horas abre","que horas fecha","horario de funcionamento","ate que horas","abre sabado","abre domingo","horario de atendimento","que horas voces abrem","funciona sabado","abre feriado","qual horario de amanha"],
+"localizacao":["onde fica","qual o endereco","onde fica a loja","manda a localizacao","como chego ai","qual a rua","manda o mapa","fica perto de onde","endereco da assistencia","localizacao da loja","em que bairro fica"],
+"status_os":["meu celular ta pronto","ja ficou pronto","como esta meu aparelho","status da os","qual a situacao do meu celular","ja consertou","quando fica pronto","ja chegou a peca","meu telefone ficou bom","posso buscar","andamento do conserto","ordem de servico","ja terminou o servico","meu celular ja esta pronto"],
+"preco":["quanto custa","quanto fica a troca de tela","qual o valor","preco da bateria","quanto e o conserto","quanto voces cobram","valor da troca de tela","orcamento","quanto sai","quanto custa trocar o conector","preco do vidro"],
+"garantia":["tem garantia","qual a garantia","quantos dias de garantia","garantia do servico","se der problema de novo"],
+"agradecimento":["obrigado","obrigada","valeu","muito obrigado","show","beleza obrigado","ok obrigado","agradeco","top valeu"],
+"humano":["quero falar com atendente","falar com o tecnico","chama o dono","quero falar com uma pessoa","atendente por favor","falar com humano","me liga","preciso falar com alguem","tem alguem ai"]
+}

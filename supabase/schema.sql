@@ -165,3 +165,5 @@ end $$;
 drop trigger if exists k1_aviso_status_trg on public.ordens;
 create trigger k1_aviso_status_trg before insert or update on public.ordens
   for each row execute function public.k1_aviso_status();
+
+-- Depois deste arquivo, rode também: supabase/ia_propria.sql

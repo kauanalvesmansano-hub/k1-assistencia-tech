@@ -1,6 +1,6 @@
-// K1 Assistência Tech — robô do WhatsApp (conexão por QR Code + IA grátis da Groq)
+// K1 Assistência Tech — robô do WhatsApp (conexão por QR Code + IA própria da K1 no Supabase)
 // - Envia os avisos de status que o banco coloca na tabela wa_fila
-// - Responde os clientes com IA, sempre com alguns segundos de atraso
+// - Responde os clientes com a IA própria (função k1-ia), sempre com alguns segundos de atraso
 require('dotenv').config();
 const http = require('http');
 const QRCode = require('qrcode');
@@ -122,44 +122,18 @@ async function processarFila() {
   } finally { filaRodando = false; }
 }
 
-// ---------- IA (Groq, grátis) ----------
-const reais = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const NOME_ST = { aguardando: 'Aguardando atendimento', aguardando_peca: 'Aguardando peça', manutencao: 'Em manutenção', realizado: 'Serviço realizado — pronto para retirada', entregue: 'Entregue' };
-
+// ---------- IA própria (Edge Function k1-ia no Supabase) ----------
 async function respostaIA(telefone8, textoCliente) {
-  const [{ data: loja }, { data: ordens }, { data: hist }] = await Promise.all([
-    sb.from('lojas').select('*').eq('dono', DONO).maybeSingle(),
-    sb.from('ordens').select('numero,telefone,aparelho,marca,status,valor,realizados,defeito,data,garantia')
-      .eq('dono', DONO).not('telefone', 'is', null).order('numero', { ascending: false }).limit(1000),
-    sb.from('wa_conversa').select('papel,texto').eq('telefone', telefone8).order('criado_em', { ascending: false }).limit(12),
-  ]);
+  const { data: loja } = await sb.from('lojas').select('ia_ligada').eq('dono', DONO).maybeSingle();
   if (loja && loja.ia_ligada === false) return null;
-  const minhas = (ordens || []).filter((o) => final8(o.telefone) === telefone8).slice(0, 10);
-  const os = minhas.length
-    ? minhas.map((o) => `OS #${String(o.numero).padStart(4, '0')} — ${o.marca || ''} ${o.aparelho} — ${NOME_ST[o.status]} — valor ${reais(o.valor)}${o.realizados ? ' — feito: ' + o.realizados : ''}`).join('\n')
-    : 'Nenhuma OS encontrada para este número.';
-  const sistema = `Você é o atendente virtual da ${loja?.nome || 'K1 Assistência Técnica'}, assistência técnica de celulares.
-Responda sempre em português do Brasil, curto (no máximo 3 frases), educado e natural, como uma pessoa no WhatsApp. Não use markdown além de *negrito*.
-Dados da loja:
-- Endereço: ${loja?.endereco || 'não informado'}${loja?.maps_link ? ' — mapa: ' + loja.maps_link : ''}
-- Horário: ${loja?.horario || 'não informado'}
-- Preços: ${loja?.tabela_precos || 'não informados — diga que o valor depende de avaliação e convide a trazer o aparelho'}
-- Outras informações: ${loja?.info_extra || '-'}
-Ordens de serviço deste cliente:
-${os}
-Regras: nunca invente preço, prazo ou status que não estejam acima. Se não souber, diga que vai confirmar com o técnico. Se o cliente pedir para falar com uma pessoa/atendente/técnico, responda que vai chamar o técnico e inclua no final a palavra [HUMANO]. Não fale de assuntos que não sejam da loja.`;
-  const mensagens = [{ role: 'system', content: sistema }];
-  for (const h of (hist || []).reverse()) mensagens.push({ role: h.papel === 'cliente' ? 'user' : 'assistant', content: h.texto });
-  mensagens.push({ role: 'user', content: textoCliente });
-
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  const r = await fetch(`${E.SUPABASE_URL}/functions/v1/k1-ia`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${E.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: E.GROQ_MODELO || 'llama-3.3-70b-versatile', messages: mensagens, temperature: 0.4, max_tokens: 300 }),
+    headers: { apikey: E.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${E.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dono: DONO, telefone: telefone8, texto: textoCliente }),
   });
-  if (!r.ok) throw new Error('Groq ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  if (!r.ok) throw new Error('k1-ia ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const j = await r.json();
-  return (j.choices?.[0]?.message?.content || '').trim();
+  return j.humano ? j.resposta + ' [HUMANO]' : j.resposta;
 }
 
 // junta mensagens seguidas do mesmo cliente e responde uma vez só
@@ -178,7 +152,7 @@ function receber(msg) {
 }
 async function responder(jid) {
   const p = pendentes.get(jid); pendentes.delete(jid);
-  if (!p || !E.GROQ_API_KEY) return;
+  if (!p) return;
   const tel8 = final8(jid.split('@')[0]);
   const texto = p.textos.join('\n');
   await sb.from('wa_conversa').insert({ telefone: tel8, papel: 'cliente', texto });
