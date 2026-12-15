@@ -1,8 +1,27 @@
-import { Stack } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { C } from '../src/theme';
+import { sb } from '../src/supabase';
 
 export default function Layout() {
+  const [sessao, setSessao] = useState(undefined);
+  const router = useRouter();
+  const seg = useSegments();
+
+  useEffect(() => {
+    sb.auth.getSession().then(({ data }) => setSessao(data.session));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => setSessao(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (sessao === undefined) return;
+    const naTelaLogin = seg[0] === 'login';
+    if (!sessao && !naTelaLogin && seg[0] !== 'privacidade') router.replace('/login');
+    if (sessao && naTelaLogin) router.replace('/');
+  }, [sessao, seg]);
+
   return (
     <>
       <StatusBar style="light" />
@@ -15,7 +34,11 @@ export default function Layout() {
         }}
       >
         <Stack.Screen name="index" options={{ title: 'K1 Assistência Tech' }} />
-        <Stack.Screen name="nova-os" options={{ title: 'Nova Ordem de Serviço' }} />
+        <Stack.Screen name="login" options={{ title: 'Entrar', headerShown: false }} />
+        <Stack.Screen name="nova-os" options={{ title: 'Ordem de Serviço' }} />
+        <Stack.Screen name="os/[id]" options={{ title: 'Ordem de Serviço' }} />
+        <Stack.Screen name="financeiro" options={{ title: 'Financeiro' }} />
+        <Stack.Screen name="loja" options={{ title: 'Loja e WhatsApp' }} />
         <Stack.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
         <Stack.Screen name="desbloqueio" options={{ title: 'Desbloqueio' }} />
         <Stack.Screen name="minhas-os" options={{ title: 'Minhas OS' }} />

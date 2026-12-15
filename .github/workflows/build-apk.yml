@@ -11,6 +11,11 @@ on:
 permissions:
   contents: write
 
+# Chaves do Supabase (cadastre em Settings > Secrets and variables > Actions)
+env:
+  EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+
 jobs:
   build:
     runs-on: ubuntu-latest

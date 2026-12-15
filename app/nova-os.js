@@ -1,57 +1,77 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Screen, Card, Button } from '../src/ui';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Screen, Field, Button, Chip } from '../src/ui';
 import { C } from '../src/theme';
+import { sb } from '../src/supabase';
+import { STATUS, SERVICOS, PAGAMENTOS, valorNum, hoje } from '../src/os';
 
-function Field({ label, placeholder, value, onChangeText, multiline }) {
-  return (
-    <View style={{ marginBottom: 14 }}>
-      <Text style={styles.fl}>{label}</Text>
-      <TextInput
-        style={[styles.fi, multiline && { height: 72, textAlignVertical: 'top' }]}
-        placeholder={placeholder}
-        placeholderTextColor={C.mut2}
-        value={value}
-        onChangeText={onChangeText}
-        multiline={multiline}
-      />
-    </View>
-  );
-}
+const VAZIO = { cliente: '', telefone: '', aparelho: '', marca: '', imei: '', data: hoje(), servicos: [], outro_servico: '', defeito: '', realizados: '', valor: '', pagamento: [], garantia: '90 dias', observacoes: '', status: 'aguardando' };
 
 export default function NovaOS() {
+  const { id } = useLocalSearchParams();
   const router = useRouter();
-  const [nome, setNome] = useState('');
-  const [tel, setTel] = useState('');
-  const [modelo, setModelo] = useState('');
-  const [defeito, setDefeito] = useState('');
+  const [o, setO] = useState(VAZIO);
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const set = (k) => (v) => setO((x) => ({ ...x, [k]: v }));
+  const alterna = (k, v) => setO((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((i) => i !== v) : [...x[k], v] }));
+
+  useEffect(() => {
+    if (!id) return;
+    sb.from('ordens').select('*').eq('id', id).single().then(({ data }) => {
+      if (data) setO({ ...VAZIO, ...data, valor: data.valor ? String(data.valor).replace('.', ',') : '' });
+    });
+  }, [id]);
+
+  async function salvar() {
+    if (!o.cliente.trim() || !o.aparelho.trim()) return setErro('Preencha pelo menos cliente e aparelho.');
+    setSalvando(true); setErro('');
+    const { id: _i, numero, dono, criado_em, alterado_em, entregue_em, ...dados } = o;
+    dados.valor = valorNum(o.valor);
+    const q = id ? sb.from('ordens').update(dados).eq('id', id).select().single() : sb.from('ordens').insert(dados).select().single();
+    const { data, error } = await q;
+    setSalvando(false);
+    if (error) return setErro(error.message);
+    router.replace(`/os/${data.id}`);
+  }
 
   return (
     <Screen>
-      <Text style={styles.h3}>Dados do cliente</Text>
-      <Field label="Nome do cliente" placeholder="João Silva" value={nome} onChangeText={setNome} />
-      <Field label="Telefone / WhatsApp" placeholder="(43) 99999-9999" value={tel} onChangeText={setTel} />
+      <Text style={styles.h3}>Cliente</Text>
+      <Field label="Nome do cliente" value={o.cliente} onChangeText={set('cliente')} placeholder="João Silva" />
+      <Field label="Telefone / WhatsApp (recebe os avisos)" value={o.telefone} onChangeText={set('telefone')} placeholder="(44) 99999-9999" keyboardType="phone-pad" />
 
-      <Text style={styles.h3}>Dados do aparelho</Text>
-      <Field label="Marca e modelo" placeholder="Samsung Galaxy A54" value={modelo} onChangeText={setModelo} />
-      <Field label="Defeito relatado" placeholder="Tela trincada e não liga" value={defeito} onChangeText={setDefeito} multiline />
+      <Text style={styles.h3}>Aparelho</Text>
+      <Field label="Aparelho / modelo" value={o.aparelho} onChangeText={set('aparelho')} placeholder="Galaxy A54" />
+      <Field label="Marca" value={o.marca} onChangeText={set('marca')} placeholder="Samsung" />
+      <Field label="IMEI (se houver)" value={o.imei} onChangeText={set('imei')} keyboardType="number-pad" />
+      <Field label="Data (AAAA-MM-DD)" value={o.data} onChangeText={set('data')} />
 
-      <View style={styles.alert}>
-        <Text style={{ color: C.red2, fontWeight: '700', fontSize: 12 }}>Evidências obrigatórias</Text>
-        <Text style={{ color: C.mut, fontSize: 11, marginTop: 4 }}>
-          Na próxima etapa, grave 1 vídeo e no mínimo 3 fotos do aparelho na entrada.
-        </Text>
-      </View>
+      <Text style={styles.h3}>Serviço solicitado</Text>
+      <View style={styles.wrap}>{SERVICOS.map((s) => <Chip key={s} title={s} on={o.servicos.includes(s)} onPress={() => alterna('servicos', s)} />)}</View>
+      <Field label="Outro serviço" value={o.outro_servico} onChangeText={set('outro_servico')} />
+      <Field label="Defeito relatado / estado do aparelho" value={o.defeito} onChangeText={set('defeito')} multiline />
+      <Field label="Serviços realizados" value={o.realizados} onChangeText={set('realizados')} multiline />
 
-      <Button title="Próximo: registrar evidências" onPress={() => router.push('/minhas-os')} />
+      <Text style={styles.h3}>Status</Text>
+      <View style={styles.wrap}>{STATUS.map((s) => <Chip key={s.id} title={s.nome} color={s.cor} on={o.status === s.id} onPress={() => set('status')(s.id)} />)}</View>
+      <Text style={styles.nota}>Ao mudar o status, o cliente recebe o aviso no WhatsApp automaticamente.</Text>
+
+      <Text style={styles.h3}>Valor e pagamento</Text>
+      <Field label="Valor do serviço (R$)" value={o.valor} onChangeText={set('valor')} keyboardType="decimal-pad" placeholder="0,00" />
+      <View style={styles.wrap}>{PAGAMENTOS.map((s) => <Chip key={s} title={s} on={o.pagamento.includes(s)} onPress={() => alterna('pagamento', s)} />)}</View>
+      <Field label="Garantia" value={o.garantia} onChangeText={set('garantia')} />
+      <Field label="Observações" value={o.observacoes} onChangeText={set('observacoes')} multiline />
+
+      {erro ? <Text style={{ color: C.red2 }}>{erro}</Text> : null}
+      <Button title={salvando ? 'Salvando…' : 'Salvar OS'} onPress={salvar} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  h3: { color: C.txt, fontSize: 15, fontWeight: '700', marginBottom: 8, marginTop: 6 },
-  fl: { color: C.mut, fontSize: 11.5, fontWeight: '600', marginBottom: 7, marginLeft: 3 },
-  fi: { backgroundColor: C.surface, borderColor: C.line2, borderWidth: 1, borderRadius: 13, padding: 14, color: C.txt, fontSize: 14 },
-  alert: { backgroundColor: 'rgba(255,59,59,0.08)', borderColor: 'rgba(255,59,59,0.3)', borderWidth: 1, borderRadius: 13, padding: 13, marginVertical: 8 },
+  h3: { color: C.txt, fontSize: 15, fontWeight: '800', marginBottom: 8, marginTop: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
+  nota: { color: C.mut, fontSize: 12, marginBottom: 8 },
 });

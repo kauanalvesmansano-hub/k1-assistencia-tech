@@ -1,0 +1,58 @@
+import React, { useCallback, useState } from 'react';
+import { View, Text, StyleSheet, Switch, Linking } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { Screen, Field, Button, Card } from '../src/ui';
+import { C } from '../src/theme';
+import { sb } from '../src/supabase';
+
+const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true };
+
+export default function Loja() {
+  const [l, setL] = useState(VAZIO);
+  const [wa, setWa] = useState(null);
+  const [msg, setMsg] = useState('');
+  const set = (k) => (v) => setL((x) => ({ ...x, [k]: v }));
+
+  useFocusEffect(useCallback(() => {
+    sb.from('lojas').select('*').maybeSingle().then(({ data }) => data && setL({ ...VAZIO, ...data }));
+    sb.from('wa_estado').select('*').maybeSingle().then(({ data }) => setWa(data));
+  }, []));
+
+  async function salvar() {
+    const { dono, criado_em, ...dados } = l;
+    const { data: u } = await sb.auth.getUser();
+    const { error } = await sb.from('lojas').upsert({ dono: u.user.id, ...dados });
+    setMsg(error ? error.message : 'Salvo ✅'); setTimeout(() => setMsg(''), 2500);
+  }
+
+  return (
+    <Screen>
+      <Card>
+        <Text style={styles.h3}>WhatsApp automático</Text>
+        <Text style={{ color: C.mut, fontSize: 13 }}>
+          Status do robô: {!wa ? 'ainda não ligado' : wa.conectado ? 'conectado ✅' : 'esperando ler o QR Code ⚠️'}
+        </Text>
+        {l.robo_url ? <Button title="Abrir QR Code do robô" variant="ghost" onPress={() => Linking.openURL(l.robo_url)} /> : null}
+        <View style={styles.sw}><Text style={styles.swT}>Avisar cliente quando o status mudar</Text><Switch value={l.avisos_ligados} onValueChange={set('avisos_ligados')} trackColor={{ true: C.red }} /></View>
+        <View style={styles.sw}><Text style={styles.swT}>IA responde os clientes</Text><Switch value={l.ia_ligada} onValueChange={set('ia_ligada')} trackColor={{ true: C.red }} /></View>
+      </Card>
+
+      <Text style={styles.h3}>Dados que a IA usa para responder</Text>
+      <Field label="Nome da loja" value={l.nome} onChangeText={set('nome')} />
+      <Field label="Endereço" value={l.endereco} onChangeText={set('endereco')} placeholder="Rua..., nº, bairro, cidade" />
+      <Field label="Link do Google Maps" value={l.maps_link} onChangeText={set('maps_link')} autoCapitalize="none" />
+      <Field label="Horário de atendimento" value={l.horario} onChangeText={set('horario')} placeholder="Seg a Sex 8h às 18h" />
+      <Field label="Tabela de preços" value={l.tabela_precos} onChangeText={set('tabela_precos')} multiline placeholder={'Troca de tela Galaxy A12: R$ 250\nBateria iPhone 11: R$ 180'} />
+      <Field label="Outras informações (garantia, pagamento, etc.)" value={l.info_extra} onChangeText={set('info_extra')} multiline />
+      <Field label="Link do QR Code do robô" value={l.robo_url} onChangeText={set('robo_url')} autoCapitalize="none" placeholder="https://k1-robo.onrender.com/qr?senha=SUA_SENHA" />
+      {msg ? <Text style={{ color: C.green }}>{msg}</Text> : null}
+      <Button title="Salvar" onPress={salvar} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  h3: { color: C.txt, fontSize: 15, fontWeight: '800', marginBottom: 8, marginTop: 4 },
+  sw: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  swT: { color: C.txt, flex: 1, fontSize: 14 },
+});

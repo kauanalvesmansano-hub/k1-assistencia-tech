@@ -1,62 +1,68 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Link } from 'expo-router';
-import { Screen, Card, Button } from '../src/ui';
+import { Link, useFocusEffect } from 'expo-router';
+import { Screen, Button } from '../src/ui';
 import { C } from '../src/theme';
-
-const STATS = [
-  { n: '5', l: 'Chamados Hoje' },
-  { n: '3', l: 'Finalizados' },
-  { n: '2', l: 'Em Atendimento' },
-  { n: 'R$ 842', l: 'Total do Dia' },
-];
+import { sb } from '../src/supabase';
+import { STATUS, reais, hoje } from '../src/os';
 
 export default function Home() {
+  const [cont, setCont] = useState({});
+  const [mes, setMes] = useState({ e: 0, g: 0 });
+  const [wa, setWa] = useState(null);
+
+  useFocusEffect(useCallback(() => {
+    (async () => {
+      const ini = hoje().slice(0, 8) + '01';
+      const [{ data: os }, { data: fin }, { data: est }] = await Promise.all([
+        sb.from('ordens').select('status').neq('status', 'entregue'),
+        sb.from('financeiro').select('tipo,valor').gte('data', ini),
+        sb.from('wa_estado').select('conectado').maybeSingle(),
+      ]);
+      const c = {}; (os || []).forEach((o) => { c[o.status] = (c[o.status] || 0) + 1; }); setCont(c);
+      let e = 0, g = 0; (fin || []).forEach((f) => { if (f.tipo === 'entrada') e += +f.valor; else g += +f.valor; });
+      setMes({ e, g }); setWa(est ? est.conectado : null);
+    })();
+  }, []));
+
   return (
     <Screen>
       <View style={styles.hero}>
-        <Text style={styles.hi}>Olá, Kauan!</Text>
-        <Text style={styles.sub}>Resumo da sua assistência hoje.</Text>
+        <Text style={styles.hi}>K1 Assistência Técnica</Text>
+        <Text style={styles.sub}>
+          WhatsApp automático: {wa === null ? 'robô não configurado' : wa ? 'conectado ✅' : 'desconectado ⚠️'}
+        </Text>
       </View>
 
       <View style={styles.grid}>
-        {STATS.map((s) => (
-          <View key={s.l} style={styles.stat}>
-            <Text style={styles.num}>{s.n}</Text>
-            <Text style={styles.lbl}>{s.l}</Text>
+        {STATUS.slice(0, 4).map((s) => (
+          <View key={s.id} style={[styles.stat, { borderLeftColor: s.cor, borderLeftWidth: 4 }]}>
+            <Text style={styles.num}>{cont[s.id] || 0}</Text>
+            <Text style={styles.lbl}>{s.nome}</Text>
           </View>
         ))}
+        <View style={styles.stat}><Text style={[styles.num, { color: C.green, fontSize: 18 }]}>{reais(mes.e)}</Text><Text style={styles.lbl}>Entradas do mês</Text></View>
+        <View style={styles.stat}><Text style={[styles.num, { color: C.red2, fontSize: 18 }]}>{reais(mes.g)}</Text><Text style={styles.lbl}>Gastos do mês</Text></View>
       </View>
 
       <Text style={styles.h3}>Ações rápidas</Text>
-      <Link href="/nova-os" asChild>
-        <Button title="+ Nova Ordem de Serviço" />
-      </Link>
-      <Link href="/diagnostico" asChild>
-        <Button title="Diagnóstico (USB)" variant="ghost" />
-      </Link>
-      <Link href="/desbloqueio" asChild>
-        <Button title="Desbloqueio" variant="ghost" />
-      </Link>
-      <Link href="/minhas-os" asChild>
-        <Button title="Minhas OS" variant="ghost" />
-      </Link>
-      <Link href="/transmitir-tela" asChild>
-        <Button title="Transmitir Tela (Diagnóstico)" variant="ghost" />
-      </Link>
-      <Link href="/trial" asChild>
-        <Button title="Assinatura / Teste grátis" variant="ghost" />
-      </Link>
-      <Link href="/privacidade" asChild>
-        <Button title="Política de Privacidade" variant="ghost" />
-      </Link>
+      <Link href="/nova-os" asChild><Button title="+ Nova Ordem de Serviço" /></Link>
+      <Link href="/minhas-os" asChild><Button title="Ordens de Serviço" variant="ghost" /></Link>
+      <Link href="/financeiro" asChild><Button title="Financeiro (entradas e gastos)" variant="ghost" /></Link>
+      <Link href="/loja" asChild><Button title="Loja e WhatsApp automático" variant="ghost" /></Link>
+      <Link href="/diagnostico" asChild><Button title="Diagnóstico (USB)" variant="ghost" /></Link>
+      <Link href="/desbloqueio" asChild><Button title="Desbloqueio" variant="ghost" /></Link>
+      <Link href="/transmitir-tela" asChild><Button title="Transmitir Tela (Diagnóstico)" variant="ghost" /></Link>
+      <Link href="/trial" asChild><Button title="Assinatura / Teste grátis" variant="ghost" /></Link>
+      <Link href="/privacidade" asChild><Button title="Política de Privacidade" variant="ghost" /></Link>
+      <Button title="Sair da conta" variant="ghost" onPress={() => sb.auth.signOut()} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   hero: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 18, padding: 18, marginBottom: 16 },
-  hi: { color: C.txt, fontSize: 24, fontWeight: '800' },
+  hi: { color: C.txt, fontSize: 22, fontWeight: '800' },
   sub: { color: C.mut, fontSize: 12, marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 11, marginBottom: 8 },
   stat: { width: '47%', flexGrow: 1, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 14 },
