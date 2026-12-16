@@ -17,7 +17,10 @@ export default function Layout() {
     const abrirLink = (url) => {
       if (!url || !url.includes('access_token')) return;
       const p = Object.fromEntries(url.split(/[#?]/).slice(1).join('&').split('&').map((x) => x.split('=').map(decodeURIComponent)));
-      if (p.access_token && p.refresh_token) sb.auth.setSession({ access_token: p.access_token, refresh_token: p.refresh_token });
+      if (p.access_token && p.refresh_token) {
+        sb.auth.setSession({ access_token: p.access_token, refresh_token: p.refresh_token })
+          .then(() => { if (p.type === 'recovery') setTimeout(() => router.replace('/nova-senha'), 300); });
+      }
     };
     Linking.getInitialURL().then(abrirLink);
     const sub = Linking.addEventListener('url', ({ url }) => abrirLink(url));
@@ -43,6 +46,7 @@ export default function Layout() {
         }}
       >
         <Stack.Screen name="index" options={{ title: 'K1 Assistência Tech' }} />
+        <Stack.Screen name="nova-senha" options={{ title: 'Nova senha' }} />
         <Stack.Screen name="login" options={{ title: 'Entrar', headerShown: false }} />
         <Stack.Screen name="nova-os" options={{ title: 'Ordem de Serviço' }} />
         <Stack.Screen name="os/[id]" options={{ title: 'Ordem de Serviço' }} />
