@@ -68,7 +68,11 @@ async function sessaoSupabase() {
 
 // ---------- estado (QR Code / conectado) ----------
 let qrAtual = null, conectado = false, sock = null;
-const estado = (extra) => sb.from('wa_estado').upsert({ dono: DONO, conectado, qr: qrAtual, atualizado_em: new Date().toISOString(), ...extra });
+// o QR Code vai como imagem para o app (só o dono da loja consegue ver, pelas regras do banco)
+const estado = async (extra) => sb.from('wa_estado').upsert({
+  dono: DONO, conectado, atualizado_em: new Date().toISOString(),
+  qr: qrAtual ? await QRCode.toDataURL(qrAtual, { width: 320, margin: 2 }) : null, ...extra,
+});
 
 // ---------- utilidades de telefone ----------
 const soNumeros = (t) => String(t || '').replace(/\D/g, '');
@@ -259,7 +263,7 @@ async function iniciar() {
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/qr') {
-    if (!E.QR_SENHA || url.searchParams.get('senha') !== E.QR_SENHA) { res.writeHead(403); return res.end('Senha errada'); }
+    if (!E.QR_SENHA || url.searchParams.get('senha') !== E.QR_SENHA) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Abra o QR Code pelo app K1: Loja e WhatsApp.'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (conectado) return res.end('<h2 style="font-family:sans-serif">WhatsApp já está conectado ✅</h2>');
     if (!qrAtual) return res.end('<meta http-equiv="refresh" content="5"><p style="font-family:sans-serif">Gerando QR Code…</p>');

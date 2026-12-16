@@ -69,7 +69,7 @@ DATA_RULES.md   regras de dados do cliente (LGPD)
 1. https://render.com > **New > Web Service** > conecte este repositório.
 2. **Root Directory:** `whatsapp-bot` · **Runtime:** **Docker** (usa o `Dockerfile`, que já instala a voz) · plano **Free**.
 3. **Environment**: cadastre as variáveis do arquivo `whatsapp-bot/.env.example`
-   (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY` = chave **service_role**, `LOJA_DONO` = seu UID, `QR_SENHA`).
+   (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY` = chave **service_role**, `LOJA_DONO` = seu UID). O QR Code aparece no app, em **Loja e WhatsApp**.
 4. Depois do deploy, abra `https://SEU-ROBO.onrender.com/qr?senha=SUA_QR_SENHA` e leia o QR Code no WhatsApp
    (**Aparelhos conectados > Conectar aparelho**). A sessão fica salva no Supabase: ao reiniciar não pede QR de novo.
 5. O plano grátis do Render "dorme" depois de 15 min sem acesso. Para ficar 24h: crie um monitor grátis em

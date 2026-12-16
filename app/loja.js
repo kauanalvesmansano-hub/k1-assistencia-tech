@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Switch, Linking } from 'react-native';
+import { View, Text, StyleSheet, Switch, Image } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { Screen, Field, Button, Card } from '../src/ui';
 import { C } from '../src/theme';
@@ -17,7 +17,10 @@ export default function Loja() {
 
   useFocusEffect(useCallback(() => {
     sb.from('lojas').select('*').maybeSingle().then(({ data }) => data && setL({ ...VAZIO, ...data }));
-    sb.from('wa_estado').select('*').maybeSingle().then(({ data }) => setWa(data));
+    const ler = () => sb.from('wa_estado').select('*').maybeSingle().then(({ data }) => setWa(data));
+    ler();
+    const t = setInterval(ler, 8000); // atualiza o QR Code e o status sozinho
+    return () => clearInterval(t);
   }, []));
 
   async function salvar() {
@@ -34,7 +37,15 @@ export default function Loja() {
         <Text style={{ color: C.mut, fontSize: 13 }}>
           Status do robô: {!wa ? 'ainda não ligado' : wa.conectado ? 'conectado ✅' : 'esperando ler o QR Code ⚠️'}
         </Text>
-        {l.robo_url ? <Button title="Abrir QR Code do robô" variant="ghost" onPress={() => Linking.openURL(l.robo_url)} /> : null}
+        {wa && !wa.conectado && wa.qr ? (
+          <View style={{ alignItems: 'center', marginTop: 12 }}>
+            <Image source={{ uri: wa.qr }} style={{ width: 240, height: 240, borderRadius: 8 }} />
+            <Text style={{ color: C.mut, fontSize: 12, textAlign: 'center', marginTop: 8 }}>
+              No celular do chip da loja: WhatsApp → Aparelhos conectados → Conectar aparelho → aponte para este QR Code.
+              {'\n'}Abra esta tela em outro aparelho (ex.: notebook) para conseguir escanear.
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.sw}><Text style={styles.swT}>Avisar cliente quando o status mudar</Text><Switch value={l.avisos_ligados} onValueChange={set('avisos_ligados')} trackColor={{ true: C.red }} /></View>
         <View style={styles.sw}><Text style={styles.swT}>IA própria da K1 responde os clientes</Text><Switch value={l.ia_ligada} onValueChange={set('ia_ligada')} trackColor={{ true: C.red }} /></View>
         <View style={styles.sw}><Text style={styles.swT}>Responder em áudio quando o cliente mandar áudio</Text><Switch value={l.responder_audio} onValueChange={set('responder_audio')} trackColor={{ true: C.red }} /></View>
@@ -54,7 +65,6 @@ export default function Loja() {
       <Field label="Tabela de preços" value={l.tabela_precos} onChangeText={set('tabela_precos')} multiline placeholder={'Troca de tela Galaxy A12: R$ 250\nBateria iPhone 11: R$ 180'} />
       <Field label="Formas de pagamento" value={l.formas_pagamento} onChangeText={set('formas_pagamento')} placeholder="Pix, dinheiro e cartão (até 3x)" />
       <Field label="Outras informações (garantia, etc.)" value={l.info_extra} onChangeText={set('info_extra')} multiline />
-      <Field label="Link do QR Code do robô" value={l.robo_url} onChangeText={set('robo_url')} autoCapitalize="none" placeholder="https://k1-robo.onrender.com/qr?senha=SUA_SENHA" />
       {msg ? <Text style={{ color: C.green }}>{msg}</Text> : null}
       <Button title="Salvar" onPress={salvar} />
       <Link href="/treinar-ia" asChild><Button title="Treinar a IA da loja" variant="ghost" /></Link>
