@@ -30,7 +30,7 @@ export default function Layout() {
   useEffect(() => {
     if (sessao === undefined) return;
     const naTelaLogin = seg[0] === 'login';
-    if (!sessao && !naTelaLogin && seg[0] !== 'privacidade') router.replace('/login');
+    if (!sessao && !naTelaLogin) router.replace('/login');
     if (sessao && naTelaLogin) router.replace('/');
   }, [sessao, seg]);
 
@@ -54,12 +54,7 @@ export default function Layout() {
         <Stack.Screen name="atendimentos" options={{ title: 'Atendimentos da IA' }} />
         <Stack.Screen name="treinar-ia" options={{ title: 'Treinar a IA' }} />
         <Stack.Screen name="loja" options={{ title: 'Loja e WhatsApp' }} />
-        <Stack.Screen name="diagnostico" options={{ title: 'Diagnóstico' }} />
-        <Stack.Screen name="desbloqueio" options={{ title: 'Desbloqueio' }} />
         <Stack.Screen name="minhas-os" options={{ title: 'Minhas OS' }} />
-        <Stack.Screen name="transmitir-tela" options={{ title: 'Transmitir Tela' }} />
-        <Stack.Screen name="trial" options={{ title: 'Assinatura' }} />
-        <Stack.Screen name="privacidade" options={{ title: 'Privacidade' }} />
       </Stack>
     </>
   );

@@ -1,7 +1,7 @@
 // Entrar / criar conta / confirmar e-mail por código / esqueci minha senha
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
-import { Screen, Field, Button } from '../src/ui';
+import { View, Text, StyleSheet } from 'react-native';
+import { Screen, Field, Button, Banner } from '../src/ui';
 import { C } from '../src/theme';
 import { sb, configurado } from '../src/supabase';
 
@@ -86,8 +86,7 @@ export default function Login() {
   return (
     <Screen>
       <View style={styles.topo}>
-        <Image source={require('../assets/icon.png')} style={styles.logo} resizeMode="contain" />
-        <Text style={styles.sub}>Seu celular em boas mãos!</Text>
+        <Banner style={{ marginBottom: 4 }} />
       </View>
       <Text style={styles.h}>{titulo}</Text>
       {!configurado && <Text style={styles.erro}>App sem Supabase configurado.</Text>}
@@ -127,7 +126,7 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  topo: { alignItems: 'center', marginTop: 24, marginBottom: 12 },
+  topo: { marginTop: 16, marginBottom: 12 },
   logo: { width: 200, height: 200, borderRadius: 24 },
   sub: { color: C.mut, textAlign: 'center', marginTop: 6, fontStyle: 'italic' },
   h: { color: C.txt, fontSize: 20, fontWeight: '800', marginBottom: 14, textAlign: 'center' },

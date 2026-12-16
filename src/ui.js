@@ -1,15 +1,28 @@
 // Componentes de UI reutilizáveis
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, SafeAreaView, TextInput } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, SafeAreaView, TextInput, ImageBackground, Image } from 'react-native';
 import { C } from './theme';
 
+// Fundo do app: o lobo da K1 (mesma arte do panfleto), escurecido para o texto ficar legível
+const FUNDO = require('../assets/fundo.jpg');
 export function Screen({ children }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {children}
-      </ScrollView>
-    </SafeAreaView>
+    <ImageBackground source={FUNDO} resizeMode="cover" style={{ flex: 1, backgroundColor: C.bg }} imageStyle={{ opacity: 0.22 }}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+          {children}
+        </ScrollView>
+      </SafeAreaView>
+    </ImageBackground>
+  );
+}
+
+// Faixa do topo com o lobo e o logo (igual ao e-mail da K1)
+export function Banner({ style }) {
+  return (
+    <View style={[{ width: '100%', aspectRatio: 1024 / 420, borderRadius: 16, overflow: 'hidden', borderBottomWidth: 3, borderColor: C.red, marginBottom: 14, alignSelf: 'stretch' }, style]}>
+      <Image source={require('../assets/email-topo.jpg')} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+    </View>
   );
 }
 

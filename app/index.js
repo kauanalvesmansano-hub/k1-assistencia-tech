@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
-import { Screen, Button } from '../src/ui';
+import { Screen, Button, Banner } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 import { STATUS, reais, hoje } from '../src/os';
@@ -44,6 +44,7 @@ export default function Home() {
 
   return (
     <Screen>
+      <Banner />
       <View style={styles.hero}>
         <Text style={styles.hi}>K1 Assistência Técnica</Text>
         <Text style={styles.sub}>
@@ -79,11 +80,6 @@ export default function Home() {
       <Link href="/atendimentos" asChild><Button title={`Atendimentos da IA${atend ? ` (${atend} em andamento)` : ''}`} variant="ghost" /></Link>
       <Link href="/financeiro" asChild><Button title="Financeiro (entradas e gastos)" variant="ghost" /></Link>
       <Link href="/loja" asChild><Button title="Loja e WhatsApp automático" variant="ghost" /></Link>
-      <Link href="/diagnostico" asChild><Button title="Diagnóstico (USB)" variant="ghost" /></Link>
-      <Link href="/desbloqueio" asChild><Button title="Desbloqueio" variant="ghost" /></Link>
-      <Link href="/transmitir-tela" asChild><Button title="Transmitir Tela (Diagnóstico)" variant="ghost" /></Link>
-      <Link href="/trial" asChild><Button title="Assinatura / Teste grátis" variant="ghost" /></Link>
-      <Link href="/privacidade" asChild><Button title="Política de Privacidade" variant="ghost" /></Link>
       <Button title="Sair da conta" variant="ghost" onPress={() => sb.auth.signOut()} />
       <Text style={{ color: C.mut2, fontSize: 11, textAlign: 'center', marginTop: 12 }}>Versão 1.0.0 · build {BUILD_ATUAL || 'dev'}</Text>
     </Screen>

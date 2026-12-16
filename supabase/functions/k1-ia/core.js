@@ -5,13 +5,19 @@ export function normalizar(t) {
   return String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
-const PARADAS = new Set('a o as os um uma de da do das dos e em no na nos nas pra para por com que se me te eu voce vc vcs ai la ja so tb tambem ta esta isso esse essa'.split(' '));
-function raiz(p) { // "stemming" simples para português
-  return p.replace(/(mente|coes|cao|oes|ões|s)$/, '').slice(0, 7);
+const PARADAS = new Set('a o as os um uma de da do das dos e em no na nos nas pra para por com que se me te eu voce vc vcs ai la so tb tambem ta esta isso esse essa'.split(' '));
+function raiz(p) { // "stemming" simples para português (tira plural e terminações de verbo)
+  if (p.length > 5) p = p.replace(/(ando|endo|indo|aram|eram|iram|ado|ido|ada|ida|ar|er|ir|ou|am|em)$/, '');
+  return p.replace(/(mente|coes|cao|oes|s)$/, '').slice(0, 7);
 }
-const GIRIAS = { vcs: 'voces', vc: 'voce', tao: 'estao', q: 'que', oq: 'que', cel: 'celular', tel: 'telefone', celu: 'celular', obg: 'obrigado', vlw: 'valeu', blz: 'beleza', hj: 'hoje', amanha: 'amanha', end: 'endereco', loc: 'localizacao', qnt: 'quanto', qto: 'quanto', fds: 'sabado' };
+const GIRIAS = { vcs: 'voces', vc: 'voce', tao: 'estao', q: 'que', oq: 'que', cel: 'celular', tel: 'telefone', celu: 'celular', obg: 'obrigado', vlw: 'valeu', blz: 'beleza', hj: 'hoje', td: 'tudo', agr: 'agora', pfv: 'por favor', pf: 'por favor', qnto: 'quanto', cell: 'celular', dps: 'depois', amn: 'amanha', obgd: 'obrigado', obgda: 'obrigada', brigado: 'obrigado', obrigadao: 'obrigado', brigadao: 'obrigado', brigadinho: 'obrigado', n: 'nao', zap: 'whatsapp', whats: 'whatsapp', amanha: 'amanha', end: 'endereco', loc: 'localizacao', qnt: 'quanto', qto: 'quanto', fds: 'sabado' };
 export function tokens(t) {
-  return normalizar(t).split(' ').map((p) => GIRIAS[p] || p).filter((p) => p && !PARADAS.has(p)).map(raiz);
+  const base = normalizar(t).split(' ').map((p) => GIRIAS[p] || p).join(' ').split(' ').filter(Boolean);
+  const ws = base.filter((p) => !PARADAS.has(p)).map(raiz);
+  // pares de palavras seguidas ("me liga" ≠ "nao liga"): ajudam a IA a entender o sentido
+  const pares = [];
+  for (let i = 0; i < base.length - 1; i++) pares.push(`${raiz(base[i])}_${raiz(base[i + 1])}`);
+  return [...ws, ...pares];
 }
 
 export function treinar(exemplos) { // exemplos: [{intencao, frase}]
@@ -42,7 +48,7 @@ export function classificar(m, texto) {
   const p2 = ord[1] ? ord[1][1] : 0;
   const cobertura = conhecidas.length / ws.length;
   // confiança = quanto a 1ª opção ganha da 2ª (0,5 = empate; 1 = certeza), pesada pela % de palavras conhecidas
-  return { intencao, confianca: (p / (p + p2)) * (0.6 + 0.4 * cobertura) };
+  return { intencao, confianca: (p / (p + p2)) * (0.75 + 0.25 * cobertura) };
 }
 
 // ---------- horário ----------
