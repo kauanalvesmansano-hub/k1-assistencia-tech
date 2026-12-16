@@ -19,6 +19,20 @@ for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'LOJA_DONO']) {
 }
 const sb = createClient(E.SUPABASE_URL, E.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
 const DONO = E.LOJA_DONO;
+// diagnóstico na partida (não mostra a chave, só o tipo)
+(async () => {
+  let tipo = 'desconhecida';
+  const k = String(E.SUPABASE_SERVICE_KEY || '').trim();
+  if (k.startsWith('sb_secret_')) tipo = 'secret (sb_secret)';
+  else if (k.startsWith('sb_publishable_')) tipo = 'PUBLICA (errada: precisa ser a secret/service_role)';
+  else if (k.startsWith('eyJ')) { try { tipo = 'JWT role=' + JSON.parse(Buffer.from(k.split('.')[1], 'base64').toString()).role; } catch (e) { tipo = 'JWT ilegível'; } }
+  let host = '?'; try { host = new URL(E.SUPABASE_URL).host; } catch (e) { host = 'URL inválida: ' + JSON.stringify(String(E.SUPABASE_URL).slice(0, 40)); }
+  console.log(`[diagnóstico] Supabase: ${host} | chave: ${tipo} (${k.length} letras) | loja: ${String(DONO).slice(0, 8)}…`);
+  const { error } = await sb.from('wa_sessao').select('chave').limit(1);
+  console.log(error ? `[diagnóstico] ERRO ao acessar o banco: ${error.message}` : '[diagnóstico] Banco OK');
+  const r = await sb.from('wa_estado').upsert({ dono: DONO, conectado: false, atualizado_em: new Date().toISOString() });
+  console.log(r.error ? `[diagnóstico] ERRO ao gravar estado: ${r.error.message}` : '[diagnóstico] Gravação OK');
+})().catch((e) => console.log('[diagnóstico] falhou:', e.message));
 const log = pino({ level: 'silent' });
 
 // ---------- tempos (anti-banimento) ----------
@@ -69,10 +83,13 @@ async function sessaoSupabase() {
 // ---------- estado (QR Code / conectado) ----------
 let qrAtual = null, conectado = false, sock = null;
 // o QR Code vai como imagem para o app (só o dono da loja consegue ver, pelas regras do banco)
-const estado = async (extra) => sb.from('wa_estado').upsert({
-  dono: DONO, conectado, atualizado_em: new Date().toISOString(),
-  qr: qrAtual ? await QRCode.toDataURL(qrAtual, { width: 320, margin: 2 }) : null, ...extra,
-});
+const estado = async (extra) => {
+  const { error } = await sb.from('wa_estado').upsert({
+    dono: DONO, conectado, atualizado_em: new Date().toISOString(),
+    qr: qrAtual ? await QRCode.toDataURL(qrAtual, { width: 320, margin: 2 }) : null, ...extra,
+  });
+  if (error) console.log('Erro ao salvar o estado/QR no banco:', error.message);
+};
 
 // ---------- utilidades de telefone ----------
 const soNumeros = (t) => String(t || '').replace(/\D/g, '');
