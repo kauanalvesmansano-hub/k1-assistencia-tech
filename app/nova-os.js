@@ -9,13 +9,19 @@ import { STATUS, SERVICOS, PAGAMENTOS, valorNum, hoje } from '../src/os';
 const VAZIO = { cliente: '', telefone: '', aparelho: '', marca: '', imei: '', data: hoje(), servicos: [], outro_servico: '', defeito: '', realizados: '', valor: '', pagamento: [], garantia: '90 dias', observacoes: '', status: 'aguardando' };
 
 export default function NovaOS() {
-  const { id } = useLocalSearchParams();
+  const { id, atendimento, cliente, telefone, aparelho, defeito, obs } = useLocalSearchParams();
   const router = useRouter();
   const [o, setO] = useState(VAZIO);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const set = (k) => (v) => setO((x) => ({ ...x, [k]: v }));
   const alterna = (k, v) => setO((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((i) => i !== v) : [...x[k], v] }));
+
+  // veio de um atendimento da IA: já preenche com o que o cliente falou
+  useEffect(() => {
+    if (id || !atendimento) return;
+    setO((x) => ({ ...x, cliente: cliente || '', telefone: telefone || '', aparelho: aparelho || '', defeito: defeito || '', observacoes: obs || '' }));
+  }, [atendimento]);
 
   useEffect(() => {
     if (!id) return;
@@ -33,6 +39,7 @@ export default function NovaOS() {
     const { data, error } = await q;
     setSalvando(false);
     if (error) return setErro(error.message);
+    if (atendimento && !id) await sb.from('atendimentos').update({ status: 'convertido', ordem_id: data.id }).eq('id', atendimento);
     router.replace(`/os/${data.id}`);
   }
 

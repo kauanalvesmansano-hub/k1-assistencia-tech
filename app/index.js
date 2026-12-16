@@ -11,6 +11,7 @@ export default function Home() {
   const [cont, setCont] = useState({});
   const [mes, setMes] = useState({ e: 0, g: 0 });
   const [wa, setWa] = useState(null);
+  const [atend, setAtend] = useState(0);
   const [nova, setNova] = useState(null);
   const [baixando, setBaixando] = useState(null);
   const [aviso, setAviso] = useState('');
@@ -34,6 +35,7 @@ export default function Home() {
         sb.from('financeiro').select('tipo,valor').gte('data', ini),
         sb.from('wa_estado').select('conectado').maybeSingle(),
       ]);
+      sb.from('atendimentos').select('id', { count: 'exact', head: true }).eq('status', 'em_andamento').then(({ count }) => setAtend(count || 0));
       const c = {}; (os || []).forEach((o) => { c[o.status] = (c[o.status] || 0) + 1; }); setCont(c);
       let e = 0, g = 0; (fin || []).forEach((f) => { if (f.tipo === 'entrada') e += +f.valor; else g += +f.valor; });
       setMes({ e, g }); setWa(est ? est.conectado : null);
@@ -74,6 +76,7 @@ export default function Home() {
       <Text style={styles.h3}>Ações rápidas</Text>
       <Link href="/nova-os" asChild><Button title="+ Nova Ordem de Serviço" /></Link>
       <Link href="/minhas-os" asChild><Button title="Ordens de Serviço" variant="ghost" /></Link>
+      <Link href="/atendimentos" asChild><Button title={`Atendimentos da IA${atend ? ` (${atend} em andamento)` : ''}`} variant="ghost" /></Link>
       <Link href="/financeiro" asChild><Button title="Financeiro (entradas e gastos)" variant="ghost" /></Link>
       <Link href="/loja" asChild><Button title="Loja e WhatsApp automático" variant="ghost" /></Link>
       <Link href="/diagnostico" asChild><Button title="Diagnóstico (USB)" variant="ghost" /></Link>

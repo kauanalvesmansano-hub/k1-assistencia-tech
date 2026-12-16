@@ -67,7 +67,7 @@ DATA_RULES.md   regras de dados do cliente (LGPD)
 
 ### 3. Robô do WhatsApp na nuvem (Render — grátis)
 1. https://render.com > **New > Web Service** > conecte este repositório.
-2. **Root Directory:** `whatsapp-bot` · **Runtime:** Node · **Build:** `npm install` · **Start:** `npm start` · plano **Free**.
+2. **Root Directory:** `whatsapp-bot` · **Runtime:** **Docker** (usa o `Dockerfile`, que já instala a voz) · plano **Free**.
 3. **Environment**: cadastre as variáveis do arquivo `whatsapp-bot/.env.example`
    (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY` = chave **service_role**, `LOJA_DONO` = seu UID, `QR_SENHA`).
 4. Depois do deploy, abra `https://SEU-ROBO.onrender.com/qr?senha=SUA_QR_SENHA` e leia o QR Code no WhatsApp
@@ -82,3 +82,12 @@ DATA_RULES.md   regras de dados do cliente (LGPD)
 - Se o cliente pedir um atendente, ou se **você** responder pelo celular, a IA fica quieta com aquele cliente por 12 h.
 - OS marcada como **Entregue** vira entrada automática no Financeiro.
 - ⚠️ Conexão por QR Code não é oficial do WhatsApp: o número pode ser banido. Use um chip só para a loja.
+
+### Atendimento por roteiro + voz
+- A IA conduz o cliente: nome → aparelho → defeito → urgência → horário → confirmação (agendamento).
+- Se o cliente sair do roteiro (preço, horário, endereço, pagamento, "só pesquisando", mudar o dia), ela responde e volta.
+- **Áudio:** o cliente manda áudio → o robô transcreve (Vosk) → responde falando (Piper, voz pt_BR). Tudo no próprio servidor, sem custo.
+  Links, listas e resumos também vão por escrito.
+- **Avisos em áudio:** opcional (Loja e WhatsApp > "Avisos de status também em áudio").
+- **Ligação telefônica de verdade não é possível de graça** (o WhatsApp por QR não faz chamadas); no lugar, vai o áudio.
+- No app: **Atendimentos da IA** mostra cada cliente com as etapas, o que saiu do roteiro, e os botões *Criar OS* e *Assumir conversa*.

@@ -1,6 +1,7 @@
 // K1 Assistência Tech — robô do WhatsApp (conexão por QR Code + IA própria da K1 no Supabase)
 // - Envia os avisos de status que o banco coloca na tabela wa_fila
 // - Responde os clientes com a IA própria (função k1-ia), sempre com alguns segundos de atraso
+// - Entende áudio do cliente e responde falando (voz local: Vosk + Piper, ver voz.py)
 require('dotenv').config();
 const http = require('http');
 const QRCode = require('qrcode');
@@ -8,8 +9,9 @@ const pino = require('pino');
 const { createClient } = require('@supabase/supabase-js');
 const {
   default: makeWASocket, DisconnectReason, BufferJSON, initAuthCreds, proto,
-  fetchLatestBaileysVersion, Browsers,
+  fetchLatestBaileysVersion, Browsers, downloadMediaMessage,
 } = require('@whiskeysockets/baileys');
+const voz = require('./voz');
 
 const E = process.env;
 for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'LOJA_DONO']) {
@@ -96,6 +98,26 @@ async function digitarEEnviar(jid, texto) {
   await sock.sendMessage(jid, { text: texto });
 }
 
+// grava e envia um áudio de voz (mostra "gravando áudio..." antes, igual uma pessoa)
+async function falarEEnviar(jid, texto) {
+  const a = await voz.falar(texto);
+  if (!a) return false;
+  ultimoEnvioRobo.add(jid);
+  setTimeout(() => ultimoEnvioRobo.delete(jid), 30000);
+  await sock.presenceSubscribe(jid).catch(() => {});
+  await sock.sendPresenceUpdate('recording', jid);
+  await esperar(Math.min(20000, a.segundos * 1000 * 0.8 + aleatorio(1000, 3000)));
+  await sock.sendPresenceUpdate('paused', jid);
+  await sock.sendMessage(jid, { audio: a.buffer, mimetype: 'audio/ogg; codecs=opus', ptt: true });
+  return true;
+}
+// texto com link, lista ou confirmação também vai escrito (o cliente consegue clicar/ler depois)
+const precisaTexto = (t) => /https?:\/\/|•|Vou confirmar|Horário de atendimento|OS #/.test(t);
+async function configLoja() {
+  const { data } = await sb.from('lojas').select('ia_ligada,responder_audio,avisos_audio').eq('dono', DONO).maybeSingle();
+  return data || {};
+}
+
 // ---------- fila de avisos de status ----------
 let filaRodando = false;
 async function processarFila() {
@@ -109,6 +131,8 @@ async function processarFila() {
       try {
         const jid = await jidDoTelefone(it.telefone);
         if (!jid) throw new Error('número sem WhatsApp');
+        const cfg = await configLoja();
+        if (cfg.avisos_audio) { const foi = await falarEEnviar(jid, it.mensagem); if (foi) await esperar(aleatorio(2000, 5000)); }
         await digitarEEnviar(jid, it.mensagem);
         await sb.from('wa_fila').update({ status: 'enviado', enviado_em: new Date().toISOString() }).eq('id', it.id);
         await sb.from('wa_conversa').insert({ telefone: final8(jid.split('@')[0]), papel: 'robo', texto: it.mensagem });
@@ -123,29 +147,38 @@ async function processarFila() {
 }
 
 // ---------- IA própria (Edge Function k1-ia no Supabase) ----------
-async function respostaIA(telefone8, textoCliente) {
-  const { data: loja } = await sb.from('lojas').select('ia_ligada').eq('dono', DONO).maybeSingle();
-  if (loja && loja.ia_ligada === false) return null;
+async function respostaIA(telefone, textoCliente) {
   const r = await fetch(`${E.SUPABASE_URL}/functions/v1/k1-ia`, {
     method: 'POST',
     headers: { apikey: E.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${E.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dono: DONO, telefone: telefone8, texto: textoCliente }),
+    body: JSON.stringify({ dono: DONO, telefone, texto: textoCliente }),
   });
   if (!r.ok) throw new Error('k1-ia ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const j = await r.json();
+  if (!j.resposta) return null;
   return j.humano ? j.resposta + ' [HUMANO]' : j.resposta;
 }
 
 // junta mensagens seguidas do mesmo cliente e responde uma vez só
 const pendentes = new Map(); // jid -> { textos, timer, msgKey }
 const pausados = new Map();  // jid -> até quando a IA fica quieta
-function receber(msg) {
+async function receber(msg) {
   const jid = msg.key.remoteJid;
-  const texto = msg.message?.conversation || msg.message?.extendedTextMessage?.text ||
+  let texto = msg.message?.conversation || msg.message?.extendedTextMessage?.text ||
     msg.message?.imageMessage?.caption || '';
+  let deAudio = false;
+  if (!texto && msg.message?.audioMessage) {
+    deAudio = true;
+    try {
+      const buf = await downloadMediaMessage(msg, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage });
+      texto = (await voz.ouvir(buf)) || '';
+      console.log('Áudio recebido →', texto || '(não entendi)');
+    } catch (e) { console.log('Erro ao baixar áudio:', e.message); }
+    if (!texto) texto = '__audio_nao_entendido__';
+  }
   if (!texto.trim()) return;
   const p = pendentes.get(jid) || { textos: [] };
-  p.textos.push(texto.trim()); p.key = msg.key;
+  p.textos.push(texto.trim()); p.key = msg.key; p.audio = p.audio || deAudio;
   clearTimeout(p.timer);
   p.timer = setTimeout(() => responder(jid).catch((e) => console.log('Erro IA:', e.message)), JUNTAR_MSGS);
   pendentes.set(jid, p);
@@ -153,16 +186,32 @@ function receber(msg) {
 async function responder(jid) {
   const p = pendentes.get(jid); pendentes.delete(jid);
   if (!p) return;
-  const tel8 = final8(jid.split('@')[0]);
-  const texto = p.textos.join('\n');
+  const telefone = jid.split('@')[0];
+  const tel8 = final8(telefone);
+  const textos = p.textos.filter((t) => t !== '__audio_nao_entendido__');
+  if (!textos.length) {
+    await esperar(aleatorio(3000, 7000));
+    await sock.readMessages([p.key]).catch(() => {});
+    if ((pausados.get(jid) || 0) <= Date.now()) await digitarEEnviar(jid, 'Desculpe, não consegui entender o áudio 😅 Pode mandar de novo ou escrever?');
+    return;
+  }
+  const texto = textos.join('\n');
   await sb.from('wa_conversa').insert({ telefone: tel8, papel: 'cliente', texto });
   if ((pausados.get(jid) || 0) > Date.now()) return;
   await esperar(aleatorio(3000, 9000));            // "viu" a mensagem depois de alguns segundos
   await sock.readMessages([p.key]).catch(() => {});
-  let resp = await respostaIA(tel8, texto);
+  const cfg = await configLoja();
+  if (cfg.ia_ligada === false) return;
+  let resp = await respostaIA(telefone, texto);
   if (!resp) return;
   if (resp.includes('[HUMANO]')) { resp = resp.replace('[HUMANO]', '').trim(); pausados.set(jid, Date.now() + PAUSA_HUMANO); }
-  await digitarEEnviar(jid, resp);
+  // cliente mandou áudio → responde em áudio (e também por escrito quando tem link, lista ou resumo)
+  let foiAudio = false;
+  if (p.audio && cfg.responder_audio !== false) foiAudio = await falarEEnviar(jid, resp);
+  if (!foiAudio || precisaTexto(resp)) {
+    if (foiAudio) await esperar(aleatorio(1500, 4000));
+    await digitarEEnviar(jid, resp);
+  }
   await sb.from('wa_conversa').insert({ telefone: tel8, papel: 'robo', texto: resp });
 }
 
@@ -201,7 +250,7 @@ async function iniciar() {
         continue;
       }
       if (!jid.endsWith('@s.whatsapp.net')) continue; // ignora grupos, status e canais
-      receber(m);
+      receber(m).catch((e) => console.log('Erro ao receber:', e.message));
     }
   });
 }

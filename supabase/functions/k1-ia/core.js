@@ -2,7 +2,7 @@
 // Não usa nenhuma IA de fora: aprende só com os exemplos que você cadastra.
 
 export function normalizar(t) {
-  return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  return String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 const PARADAS = new Set('a o as os um uma de da do das dos e em no na nos nas pra para por com que se me te eu voce vc vcs ai la ja so tb tambem ta esta isso esse essa'.split(' '));
@@ -37,10 +37,12 @@ export function classificar(m, texto) {
   const max = Math.max(...Object.values(pont));
   const exp = Object.fromEntries(Object.entries(pont).map(([k, v]) => [k, Math.exp(v - max)]));
   const soma = Object.values(exp).reduce((a, b) => a + b, 0);
-  const [intencao, p] = Object.entries(exp).sort((a, b) => b[1] - a[1])[0];
-  // pouca palavra conhecida = menos confiança
+  const ord = Object.entries(exp).sort((a, b) => b[1] - a[1]);
+  const [intencao, p] = ord[0];
+  const p2 = ord[1] ? ord[1][1] : 0;
   const cobertura = conhecidas.length / ws.length;
-  return { intencao, confianca: (p / soma) * (0.7 + 0.3 * cobertura) };
+  // confiança = quanto a 1ª opção ganha da 2ª (0,5 = empate; 1 = certeza), pesada pela % de palavras conhecidas
+  return { intencao, confianca: (p / (p + p2)) * (0.6 + 0.4 * cobertura) };
 }
 
 // ---------- horário ----------
@@ -84,13 +86,13 @@ export function tabelaHorario(horarios) {
 const NOME_ST = { aguardando: 'Aguardando atendimento', aguardando_peca: 'Aguardando peça', manutencao: 'Em manutenção', realizado: 'Serviço realizado — *pronto para retirada*', entregue: 'Entregue' };
 const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 const num = (n) => String(n).padStart(4, '0');
-export const MENU = 'Posso te ajudar com:\n1️⃣ Horário de funcionamento\n2️⃣ Status da sua OS\n3️⃣ Endereço da loja\n4️⃣ Preços\n5️⃣ Falar com o técnico';
-const ATALHO = { '1': 'horario', '2': 'status_os', '3': 'localizacao', '4': 'preco', '5': 'humano' };
+export const MENU = 'Posso te ajudar com:\n1️⃣ Orçar / agendar conserto\n2️⃣ Status da sua OS\n3️⃣ Horário de funcionamento\n4️⃣ Endereço da loja\n5️⃣ Falar com o técnico';
+const ATALHO = { '2': 'status_os', '3': 'horario', '4': 'localizacao', '5': 'humano' };
 
 export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   const n = normalizar(texto);
   let { intencao, confianca } = ATALHO[n] ? { intencao: ATALHO[n], confianca: 1 } : classificar(modelo, texto);
-  if (!intencao || confianca < 0.35) return { intencao: null, confianca, resposta: `Desculpe, não entendi muito bem 😅\n${MENU}`, humano: false };
+  if (!intencao || confianca < 0.55) return { intencao: null, confianca, resposta: `Desculpe, não entendi muito bem 😅\n${MENU}`, humano: false };
   const L = loja || {};
   const H = situacaoHorario(L.horarios, agora);
   let r = '', humano = false;
@@ -117,6 +119,7 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
       break;
     }
     case 'garantia': r = `Nossos serviços têm garantia${L.info_extra ? '. ' + L.info_extra : ' de 90 dias'}.`; break;
+    case 'pagamento': r = `Formas de pagamento: ${L.formas_pagamento || 'Pix, dinheiro e cartão'}.`; break;
     case 'agradecimento': r = 'Nós que agradecemos! 🐺 Qualquer coisa é só chamar.'; break;
     case 'humano': r = 'Certo! Já chamei o técnico, ele vai te responder por aqui assim que puder. 👍'; humano = true; break;
     default: r = MENU;

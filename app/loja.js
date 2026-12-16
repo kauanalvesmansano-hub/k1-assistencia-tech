@@ -5,7 +5,7 @@ import { Screen, Field, Button, Card } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 
-const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true,
+const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true, responder_audio: true, avisos_audio: false, formas_pagamento: 'Pix, dinheiro e cartão',
   horarios: { seg: '08:00-18:00', ter: '08:00-18:00', qua: '08:00-18:00', qui: '08:00-18:00', sex: '08:00-18:00', sab: '08:00-12:00', dom: '' } };
 const DIAS = [['seg', 'Segunda'], ['ter', 'Terça'], ['qua', 'Quarta'], ['qui', 'Quinta'], ['sex', 'Sexta'], ['sab', 'Sábado'], ['dom', 'Domingo']];
 
@@ -37,6 +37,8 @@ export default function Loja() {
         {l.robo_url ? <Button title="Abrir QR Code do robô" variant="ghost" onPress={() => Linking.openURL(l.robo_url)} /> : null}
         <View style={styles.sw}><Text style={styles.swT}>Avisar cliente quando o status mudar</Text><Switch value={l.avisos_ligados} onValueChange={set('avisos_ligados')} trackColor={{ true: C.red }} /></View>
         <View style={styles.sw}><Text style={styles.swT}>IA própria da K1 responde os clientes</Text><Switch value={l.ia_ligada} onValueChange={set('ia_ligada')} trackColor={{ true: C.red }} /></View>
+        <View style={styles.sw}><Text style={styles.swT}>Responder em áudio quando o cliente mandar áudio</Text><Switch value={l.responder_audio} onValueChange={set('responder_audio')} trackColor={{ true: C.red }} /></View>
+        <View style={styles.sw}><Text style={styles.swT}>Avisos de status também em áudio</Text><Switch value={l.avisos_audio} onValueChange={set('avisos_audio')} trackColor={{ true: C.red }} /></View>
       </Card>
 
       <Text style={styles.h3}>Dados que a IA usa para responder</Text>
@@ -50,7 +52,8 @@ export default function Loja() {
           onChangeText={(v) => setL((x) => ({ ...x, horarios: { ...(x.horarios || {}), [d]: v } }))} />
       ))}
       <Field label="Tabela de preços" value={l.tabela_precos} onChangeText={set('tabela_precos')} multiline placeholder={'Troca de tela Galaxy A12: R$ 250\nBateria iPhone 11: R$ 180'} />
-      <Field label="Outras informações (garantia, pagamento, etc.)" value={l.info_extra} onChangeText={set('info_extra')} multiline />
+      <Field label="Formas de pagamento" value={l.formas_pagamento} onChangeText={set('formas_pagamento')} placeholder="Pix, dinheiro e cartão (até 3x)" />
+      <Field label="Outras informações (garantia, etc.)" value={l.info_extra} onChangeText={set('info_extra')} multiline />
       <Field label="Link do QR Code do robô" value={l.robo_url} onChangeText={set('robo_url')} autoCapitalize="none" placeholder="https://k1-robo.onrender.com/qr?senha=SUA_SENHA" />
       {msg ? <Text style={{ color: C.green }}>{msg}</Text> : null}
       <Button title="Salvar" onPress={salvar} />
