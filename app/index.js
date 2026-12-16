@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Alert, AppState } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { Screen, Button, Banner } from '../src/ui';
 import { C } from '../src/theme';
@@ -15,16 +15,26 @@ export default function Home() {
   const [nova, setNova] = useState(null);
   const [baixando, setBaixando] = useState(null);
   const [aviso, setAviso] = useState('');
-  const [jaConferiu, setJaConferiu] = useState(false);
 
   async function atualizar(n) {
     try { setAviso(''); setBaixando(0); await instalarAtualizacao(n, setBaixando); }
     catch (e) { setAviso('Não foi possível baixar. Confira a internet e tente de novo.'); }
     setBaixando(null);
   }
+  // confere atualização ao abrir, ao voltar para o app e a cada 30 min; pergunta antes de instalar
   useEffect(() => {
-    if (jaConferiu) return; setJaConferiu(true);
-    verificarAtualizacao().then((n) => { if (n) { setNova(n); atualizar(n); } });
+    let perguntado = 0;
+    const conferir = () => verificarAtualizacao().then((n) => {
+      if (!n) return;
+      setNova(n);
+      if (perguntado === n.build) return; perguntado = n.build;
+      Alert.alert('Atualização disponível', `Tem uma versão nova do K1 Assistência Tech (versão ${n.build}). Quer atualizar agora?`,
+        [{ text: 'Depois', style: 'cancel' }, { text: 'Atualizar', onPress: () => atualizar(n) }]);
+    });
+    conferir();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') conferir(); });
+    const t = setInterval(conferir, 30 * 60 * 1000);
+    return () => { sub.remove(); clearInterval(t); };
   }, []);
 
   useFocusEffect(useCallback(() => {

@@ -254,7 +254,7 @@ async function iniciar() {
       console.log(await QRCode.toString(qr, { type: 'terminal', small: true }));
       console.log(`Ou abra: /qr?senha=SUA_QR_SENHA no endereço do servidor\n`);
     }
-    if (connection === 'open') { conectado = true; qrAtual = null; await estado(); console.log('WhatsApp conectado!'); }
+    if (connection === 'open') { conectado = true; qrAtual = null; await estado({ codigo: null, pedir_codigo: null }); console.log('WhatsApp conectado!'); }
     if (connection === 'close') {
       conectado = false; await estado();
       const codigo = lastDisconnect?.error?.output?.statusCode;
@@ -295,6 +295,27 @@ http.createServer(async (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(conectado ? 'K1 robô: conectado' : 'K1 robô: aguardando QR Code');
 }).listen(E.PORT || 3000, () => console.log('Servidor no ar na porta', E.PORT || 3000));
+
+// ---------- conectar pelo número (código de 8 letras, sem precisar ler QR) ----------
+let pedindo = false;
+setInterval(async () => {
+  if (pedindo || conectado || !sock || sock.authState?.creds?.registered) return;
+  const { data } = await sb.from('wa_estado').select('pedir_codigo').eq('dono', DONO).maybeSingle();
+  if (!data?.pedir_codigo) return;
+  pedindo = true;
+  try {
+    const c = await sock.requestPairingCode(data.pedir_codigo);
+    const codigo = String(c).replace(/(.{4})(?=.)/, '$1-');
+    await sb.from('wa_estado').update({ codigo, pedir_codigo: null }).eq('dono', DONO);
+    console.log('Código de conexão gerado para o número pedido no app.');
+  } catch (e) {
+    console.log('Erro ao gerar código de conexão:', e.message);
+    await sb.from('wa_estado').update({ codigo: 'ERRO', pedir_codigo: null }).eq('dono', DONO);
+  } finally { pedindo = false; }
+}, 4000);
+
+// ---------- não deixar o servidor gratuito dormir (o Render desliga após 15 min sem visitas) ----------
+if (E.RENDER_EXTERNAL_URL) setInterval(() => fetch(E.RENDER_EXTERNAL_URL).catch(() => {}), 10 * 60 * 1000);
 
 setInterval(() => processarFila().catch((e) => console.log('Erro fila:', e.message)), INTERVALO_FILA);
 iniciar().catch((e) => { console.error(e); process.exit(1); });
