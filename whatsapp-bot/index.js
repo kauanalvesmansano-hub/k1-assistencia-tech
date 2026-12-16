@@ -17,21 +17,26 @@ const E = process.env;
 for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'LOJA_DONO']) {
   if (!E[k]) { console.error(`Falta a variável ${k} (veja o .env.example)`); process.exit(1); }
 }
-const sb = createClient(E.SUPABASE_URL, E.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
-const DONO = E.LOJA_DONO;
+// tira espaços e quebras de linha que vêm junto quando a chave é colada no painel
+const CHAVE = String(E.SUPABASE_SERVICE_KEY || '').replace(/\s+/g, '');
+const URL_SB = String(E.SUPABASE_URL || '').trim();
+const sb = createClient(URL_SB, CHAVE, { auth: { persistSession: false } });
+const DONO = String(E.LOJA_DONO || '').trim();
+// nunca escrever a chave nos registros, nem em mensagens de erro
+const semChave = (m) => String(m || '').split(CHAVE).join('***').replace(/sb_secret_\S+/g, 'sb_secret_***').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '***');
 // diagnóstico na partida (não mostra a chave, só o tipo)
 (async () => {
   let tipo = 'desconhecida';
-  const k = String(E.SUPABASE_SERVICE_KEY || '').trim();
+  const k = CHAVE;
   if (k.startsWith('sb_secret_')) tipo = 'secret (sb_secret)';
   else if (k.startsWith('sb_publishable_')) tipo = 'PUBLICA (errada: precisa ser a secret/service_role)';
   else if (k.startsWith('eyJ')) { try { tipo = 'JWT role=' + JSON.parse(Buffer.from(k.split('.')[1], 'base64').toString()).role; } catch (e) { tipo = 'JWT ilegível'; } }
-  let host = '?'; try { host = new URL(E.SUPABASE_URL).host; } catch (e) { host = 'URL inválida: ' + JSON.stringify(String(E.SUPABASE_URL).slice(0, 40)); }
+  let host = '?'; try { host = new URL(URL_SB).host; } catch (e) { host = 'URL inválida'; }
   console.log(`[diagnóstico] Supabase: ${host} | chave: ${tipo} (${k.length} letras) | loja: ${String(DONO).slice(0, 8)}…`);
   const { error } = await sb.from('wa_sessao').select('chave').limit(1);
-  console.log(error ? `[diagnóstico] ERRO ao acessar o banco: ${error.message}` : '[diagnóstico] Banco OK');
+  console.log(error ? `[diagnóstico] ERRO ao acessar o banco: ${semChave(error.message)}` : '[diagnóstico] Banco OK');
   const r = await sb.from('wa_estado').upsert({ dono: DONO, conectado: false, atualizado_em: new Date().toISOString() });
-  console.log(r.error ? `[diagnóstico] ERRO ao gravar estado: ${r.error.message}` : '[diagnóstico] Gravação OK');
+  console.log(r.error ? `[diagnóstico] ERRO ao gravar estado: ${semChave(r.error.message)}` : '[diagnóstico] Gravação OK');
 })().catch((e) => console.log('[diagnóstico] falhou:', e.message));
 const log = pino({ level: 'silent' });
 
@@ -88,7 +93,7 @@ const estado = async (extra) => {
     dono: DONO, conectado, atualizado_em: new Date().toISOString(),
     qr: qrAtual ? await QRCode.toDataURL(qrAtual, { width: 320, margin: 2 }) : null, ...extra,
   });
-  if (error) console.log('Erro ao salvar o estado/QR no banco:', error.message);
+  if (error) console.log('Erro ao salvar o estado/QR no banco:', semChave(error.message));
 };
 
 // ---------- utilidades de telefone ----------
@@ -169,9 +174,9 @@ async function processarFila() {
 
 // ---------- IA própria (Edge Function k1-ia no Supabase) ----------
 async function respostaIA(telefone, textoCliente) {
-  const r = await fetch(`${E.SUPABASE_URL}/functions/v1/k1-ia`, {
+  const r = await fetch(`${URL_SB}/functions/v1/k1-ia`, {
     method: 'POST',
-    headers: { apikey: E.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${E.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json' },
+    headers: { apikey: CHAVE, Authorization: `Bearer ${CHAVE}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ dono: DONO, telefone, texto: textoCliente }),
   });
   if (!r.ok) throw new Error('k1-ia ' + r.status + ' ' + (await r.text()).slice(0, 200));
