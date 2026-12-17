@@ -303,7 +303,9 @@ async function iniciar() {
         await sessao.limpar();
       }
       // 515 = o WhatsApp pede para reiniciar logo depois de ler o QR: reconecta na hora
-      const espera = codigo === DisconnectReason.restartRequired ? 500 : aleatorio(5000, 15000);
+      // 440 = outra cópia do robô assumiu (acontece na troca de versão): espera a cópia velha ser desligada
+      const espera = codigo === DisconnectReason.restartRequired ? 500
+        : codigo === DisconnectReason.connectionReplaced ? 90000 : aleatorio(5000, 15000);
       setTimeout(() => iniciar().catch((e) => console.log('Erro ao reconectar:', e.message)), espera);
     }
   });
