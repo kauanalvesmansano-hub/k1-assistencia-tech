@@ -44,9 +44,9 @@ const log = pino({ level: 'silent' });
 // ---------- tempos (anti-banimento) ----------
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const aleatorio = (min, max) => Math.floor(min + Math.random() * (max - min));
-const INTERVALO_FILA = 20000;          // olha a fila a cada 20 s
-const ESPACO_ENTRE_ENVIOS = [25000, 60000]; // 25 a 60 s entre um aviso e outro
-const JUNTAR_MSGS = 8000;              // espera 8 s para juntar mensagens seguidas do cliente
+const INTERVALO_FILA = 5000;           // olha a fila a cada 5 s
+const ESPACO_ENTRE_ENVIOS = [6000, 12000];  // 6 a 12 s entre um aviso e outro
+const JUNTAR_MSGS = 2500;              // espera 2,5 s para juntar mensagens seguidas do cliente
 const PAUSA_HUMANO = 12 * 60 * 60 * 1000; // pediu atendente: IA fica quieta 12 h com aquele número
 
 // ---------- sessão salva no Supabase (não precisa ler o QR de novo ao reiniciar) ----------
@@ -131,8 +131,8 @@ async function digitarEEnviar(jid, texto) {
   setTimeout(() => ultimoEnvioRobo.delete(jid), 30000);
   await sock.presenceSubscribe(jid).catch(() => {});
   await sock.sendPresenceUpdate('composing', jid);
-  // tempo de "digitando" proporcional ao tamanho do texto (4 a 18 s)
-  await esperar(Math.min(18000, 4000 + texto.length * 40 + aleatorio(0, 2500)));
+  // tempo de "digitando" curto, proporcional ao texto (1,5 a 5 s)
+  await esperar(Math.min(5000, 1500 + texto.length * 10 + aleatorio(0, 800)));
   await sock.sendPresenceUpdate('paused', jid);
   await sock.sendMessage(jid, { text: texto });
 }
@@ -145,7 +145,7 @@ async function falarEEnviar(jid, texto) {
   setTimeout(() => ultimoEnvioRobo.delete(jid), 30000);
   await sock.presenceSubscribe(jid).catch(() => {});
   await sock.sendPresenceUpdate('recording', jid);
-  await esperar(Math.min(20000, a.segundos * 1000 * 0.8 + aleatorio(1000, 3000)));
+  await esperar(Math.min(5000, 1000 + aleatorio(500, 1500)));
   await sock.sendPresenceUpdate('paused', jid);
   await sock.sendMessage(jid, { audio: a.buffer, mimetype: 'audio/ogg; codecs=opus', ptt: true });
   return true;
@@ -184,10 +184,10 @@ async function processarFila() {
         if (imagem) {
           ultimoEnvioRobo.add(jid); setTimeout(() => ultimoEnvioRobo.delete(jid), 30000);
           await sock.presenceSubscribe(jid).catch(() => {});
-          await sock.sendPresenceUpdate('composing', jid); await esperar(aleatorio(4000, 9000));
+          await sock.sendPresenceUpdate('composing', jid); await esperar(aleatorio(1000, 2500));
           await sock.sendPresenceUpdate('paused', jid);
           await sock.sendMessage(jid, { image: imagem, caption: it.mensagem });
-          if (cfg.avisos_audio) { await esperar(aleatorio(2000, 5000)); await falarEEnviar(jid, it.mensagem); }
+          if (cfg.avisos_audio) { await esperar(aleatorio(800, 1500)); await falarEEnviar(jid, it.mensagem); }
           await sb.from('wa_fila').update({ status: 'enviado', enviado_em: new Date().toISOString() }).eq('id', it.id);
           await sb.from('wa_conversa').insert({ telefone: final8(jid.split('@')[0]), papel: 'robo', texto: it.mensagem });
           console.log(`Aviso (imagem) enviado: fila #${it.id}`);
@@ -255,15 +255,15 @@ async function responder(jid) {
   const tel8 = final8(telefone);
   const textos = p.textos.filter((t) => t !== '__audio_nao_entendido__');
   if (!textos.length) {
-    await esperar(aleatorio(3000, 7000));
+    await esperar(aleatorio(500, 1500));
     await sock.readMessages([p.key]).catch(() => {});
     if ((pausados.get(jid) || 0) <= Date.now()) await digitarEEnviar(jid, 'Desculpe, não consegui entender o áudio 😅 Pode mandar de novo ou escrever?');
     return;
   }
   const texto = textos.join('\n');
   await sb.from('wa_conversa').insert({ telefone: tel8, papel: 'cliente', texto });
-  if ((pausados.get(jid) || 0) > Date.now()) return;
-  await esperar(aleatorio(3000, 9000));            // "viu" a mensagem depois de alguns segundos
+  if ((pausados.get(jid) || 0) > Date.now()) { console.log('IA pausada para este cliente (você respondeu pelo celular).'); return; }
+  await esperar(aleatorio(500, 1500));             // "viu" a mensagem
   await sock.readMessages([p.key]).catch(() => {});
   const cfg = await configLoja();
   if (cfg.ia_ligada === false) return;
@@ -275,7 +275,7 @@ async function responder(jid) {
   let foiAudio = false;
   if (p.audio && cfg.responder_audio !== false) foiAudio = await falarEEnviar(jid, resp);
   if (!foiAudio || precisaTexto(resp)) {
-    if (foiAudio) await esperar(aleatorio(1500, 4000));
+    if (foiAudio) await esperar(aleatorio(500, 1200));
     await digitarEEnviar(jid, resp);
   }
   await sb.from('wa_conversa').insert({ telefone: tel8, papel: 'robo', texto: resp });
