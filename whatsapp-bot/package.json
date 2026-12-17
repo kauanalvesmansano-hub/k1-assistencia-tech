@@ -2,15 +2,20 @@
   "name": "k1-whatsapp-bot",
   "version": "1.0.0",
   "private": true,
-  "description": "Robô do WhatsApp do K1 Assistência Tech (QR Code + IA Groq + Supabase)",
+  "description": "Robô do WhatsApp do K1 Assistência Tech (QR Code + IA própria + Supabase)",
   "main": "index.js",
-  "scripts": { "start": "node index.js" },
-  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "@whiskeysockets/baileys": "6.7.24",
     "dotenv": "^16.4.5",
     "pino": "^9.5.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "baileys": "7.2.3",
+    "sharp": "^0.34.5"
   }
 }

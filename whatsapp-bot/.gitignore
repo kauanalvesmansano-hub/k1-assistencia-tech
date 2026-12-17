@@ -1,3 +1,4 @@
 node_modules
 .env
 modelos
+__pycache__

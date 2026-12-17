@@ -9,8 +9,9 @@ const pino = require('pino');
 const { createClient } = require('@supabase/supabase-js');
 const {
   default: makeWASocket, DisconnectReason, BufferJSON, initAuthCreds, proto,
-  fetchLatestBaileysVersion, Browsers, downloadMediaMessage,
-} = require('@whiskeysockets/baileys');
+  fetchLatestBaileysVersion, Browsers, downloadMediaMessage, isLidUser,
+} = require('baileys');
+const { gerarCartao } = require('./cartao');
 const voz = require('./voz');
 
 const E = process.env;
@@ -54,7 +55,10 @@ async function sessaoSupabase() {
     const { data } = await sb.from('wa_sessao').select('valor').eq('chave', chave).maybeSingle();
     return data ? JSON.parse(data.valor, BufferJSON.reviver) : null;
   };
-  const gravar = (chave, v) => sb.from('wa_sessao').upsert({ chave, valor: JSON.stringify(v, BufferJSON.replacer) });
+  const gravar = async (chave, v) => {
+    const { error } = await sb.from('wa_sessao').upsert({ chave, valor: JSON.stringify(v, BufferJSON.replacer) });
+    if (error) console.log('Erro ao salvar sessão do WhatsApp:', chave, semChave(error.message));
+  };
   const apagar = (chave) => sb.from('wa_sessao').delete().eq('chave', chave);
   const creds = (await ler('creds')) || initAuthCreds();
   return {
@@ -157,7 +161,30 @@ async function processarFila() {
       try {
         const jid = await jidDoTelefone(it.telefone);
         if (!jid) throw new Error('número sem WhatsApp');
+        // aviso velho (robô estava desligado) não é mandado fora de hora
+        if (Date.now() - new Date(it.criado_em).getTime() > 24 * 3600 * 1000) {
+          await sb.from('wa_fila').update({ status: 'erro', erro: 'expirado (mais de 24 h sem WhatsApp conectado)' }).eq('id', it.id);
+          continue;
+        }
         const cfg = await configLoja();
+        let imagem = null;
+        if (it.ordem_id) {
+          const { data: os } = await sb.from('ordens').select('*').eq('id', it.ordem_id).maybeSingle();
+          if (os) imagem = await gerarCartao(os).catch((e) => { console.log('Erro ao gerar imagem:', e.message); return null; });
+        }
+        if (imagem) {
+          ultimoEnvioRobo.add(jid); setTimeout(() => ultimoEnvioRobo.delete(jid), 30000);
+          await sock.presenceSubscribe(jid).catch(() => {});
+          await sock.sendPresenceUpdate('composing', jid); await esperar(aleatorio(4000, 9000));
+          await sock.sendPresenceUpdate('paused', jid);
+          await sock.sendMessage(jid, { image: imagem, caption: it.mensagem });
+          if (cfg.avisos_audio) { await esperar(aleatorio(2000, 5000)); await falarEEnviar(jid, it.mensagem); }
+          await sb.from('wa_fila').update({ status: 'enviado', enviado_em: new Date().toISOString() }).eq('id', it.id);
+          await sb.from('wa_conversa').insert({ telefone: final8(jid.split('@')[0]), papel: 'robo', texto: it.mensagem });
+          console.log(`Aviso (imagem) enviado: fila #${it.id}`);
+          await esperar(aleatorio(...ESPACO_ENTRE_ENVIOS));
+          continue;
+        }
         if (cfg.avisos_audio) { const foi = await falarEEnviar(jid, it.mensagem); if (foi) await esperar(aleatorio(2000, 5000)); }
         await digitarEEnviar(jid, it.mensagem);
         await sb.from('wa_fila').update({ status: 'enviado', enviado_em: new Date().toISOString() }).eq('id', it.id);
@@ -204,6 +231,9 @@ async function receber(msg) {
   }
   if (!texto.trim()) return;
   const p = pendentes.get(jid) || { textos: [] };
+  // nas versões novas o WhatsApp pode esconder o número (@lid); o número real vem em remoteJidAlt
+  const alt = msg.key.remoteJidAlt || msg.key.senderPn || '';
+  if (alt.endsWith('@s.whatsapp.net')) p.tel = alt.split('@')[0];
   p.textos.push(texto.trim()); p.key = msg.key; p.audio = p.audio || deAudio;
   clearTimeout(p.timer);
   p.timer = setTimeout(() => responder(jid).catch((e) => console.log('Erro IA:', e.message)), JUNTAR_MSGS);
@@ -212,7 +242,7 @@ async function receber(msg) {
 async function responder(jid) {
   const p = pendentes.get(jid); pendentes.delete(jid);
   if (!p) return;
-  const telefone = jid.split('@')[0];
+  const telefone = p.tel || jid.split('@')[0];
   const tel8 = final8(telefone);
   const textos = p.textos.filter((t) => t !== '__audio_nao_entendido__');
   if (!textos.length) {
@@ -251,31 +281,34 @@ async function iniciar() {
     if (qr) {
       qrAtual = qr; conectado = false; await estado();
       console.log('\nLeia o QR Code no WhatsApp (Aparelhos conectados > Conectar aparelho):');
-      console.log(await QRCode.toString(qr, { type: 'terminal', small: true }));
-      console.log(`Ou abra: /qr?senha=SUA_QR_SENHA no endereço do servidor\n`);
     }
+    if (connection === 'connecting') console.log('Conectando ao WhatsApp…');
     if (connection === 'open') { conectado = true; qrAtual = null; await estado({ codigo: null, pedir_codigo: null }); console.log('WhatsApp conectado!'); }
     if (connection === 'close') {
       conectado = false; await estado();
       const codigo = lastDisconnect?.error?.output?.statusCode;
+      console.log(`Conexão fechada (código ${codigo}): ${lastDisconnect?.error?.message || ''}`);
       if (codigo === DisconnectReason.loggedOut) {
         console.log('Número desconectado/banido. Limpando sessão — será pedido um QR novo.');
         await sessao.limpar();
       }
-      setTimeout(iniciar, aleatorio(5000, 15000));
+      // 515 = o WhatsApp pede para reiniciar logo depois de ler o QR: reconecta na hora
+      const espera = codigo === DisconnectReason.restartRequired ? 500 : aleatorio(5000, 15000);
+      setTimeout(() => iniciar().catch((e) => console.log('Erro ao reconectar:', e.message)), espera);
     }
   });
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const m of messages) {
       const jid = m.key.remoteJid || '';
+      const pessoa = jid.endsWith('@s.whatsapp.net') || isLidUser(jid);
       if (m.key.fromMe) {
         // você respondeu pelo celular: a IA fica quieta com esse cliente por 12 h
-        if (jid.endsWith('@s.whatsapp.net') && !ultimoEnvioRobo.has(jid) &&
+        if (pessoa && !ultimoEnvioRobo.has(jid) &&
           (m.message?.conversation || m.message?.extendedTextMessage)) pausados.set(jid, Date.now() + PAUSA_HUMANO);
         continue;
       }
-      if (!jid.endsWith('@s.whatsapp.net')) continue; // ignora grupos, status e canais
+      if (!pessoa) continue; // ignora grupos, status e canais
       receber(m).catch((e) => console.log('Erro ao receber:', e.message));
     }
   });
