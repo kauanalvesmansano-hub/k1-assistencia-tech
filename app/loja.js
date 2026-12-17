@@ -28,6 +28,8 @@ export default function Loja() {
     return () => { clearInterval(t); clearInterval(t2); };
   }, []));
 
+  const vivo = wa && Date.now() - new Date(wa.atualizado_em).getTime() < 3 * 60 * 1000;
+
   async function pedirCodigo() {
     setPedidoMsg('Gerando o código… aguarde até 1 minuto.');
     fetch(ROBO).catch(() => {});
@@ -46,8 +48,8 @@ export default function Loja() {
     <Screen>
       <Card>
         <Text style={styles.h3}>WhatsApp automático</Text>
-        <Text style={{ color: C.mut, fontSize: 13 }}>
-          Status do robô: {!wa ? 'ainda não ligado' : wa.conectado ? 'conectado ✅' : 'esperando ler o QR Code ⚠️'}
+        <Text style={{ color: wa?.conectado && vivo ? C.green : C.mut, fontSize: wa?.conectado && vivo ? 16 : 13, fontWeight: wa?.conectado && vivo ? '800' : '400' }}>
+          Status do robô: {!wa ? 'ainda não ligado' : !vivo ? 'robô fora do ar — acordando… ⏳' : wa.conectado ? 'WhatsApp CONECTADO ✅' : 'esperando conectar o WhatsApp ⚠️'}
         </Text>
         {wa && !wa.conectado ? (
           <View style={{ marginTop: 12 }}>

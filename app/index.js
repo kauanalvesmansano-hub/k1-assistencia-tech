@@ -38,18 +38,22 @@ export default function Home() {
   }, []);
 
   useFocusEffect(useCallback(() => {
+    const lerWa = () => sb.from('wa_estado').select('conectado,atualizado_em').maybeSingle()
+      .then(({ data }) => setWa(data ? data.conectado && Date.now() - new Date(data.atualizado_em).getTime() < 3 * 60 * 1000 : null));
+    const tw = setInterval(lerWa, 15000);
     (async () => {
       const ini = hoje().slice(0, 8) + '01';
       const [{ data: os }, { data: fin }, { data: est }] = await Promise.all([
         sb.from('ordens').select('status').neq('status', 'entregue'),
         sb.from('financeiro').select('tipo,valor').gte('data', ini),
-        sb.from('wa_estado').select('conectado').maybeSingle(),
+        sb.from('wa_estado').select('conectado,atualizado_em').maybeSingle(),
       ]);
       sb.from('atendimentos').select('id', { count: 'exact', head: true }).eq('status', 'em_andamento').then(({ count }) => setAtend(count || 0));
       const c = {}; (os || []).forEach((o) => { c[o.status] = (c[o.status] || 0) + 1; }); setCont(c);
       let e = 0, g = 0; (fin || []).forEach((f) => { if (f.tipo === 'entrada') e += +f.valor; else g += +f.valor; });
-      setMes({ e, g }); setWa(est ? est.conectado : null);
+      setMes({ e, g }); setWa(est ? est.conectado && Date.now() - new Date(est.atualizado_em).getTime() < 3 * 60 * 1000 : null);
     })();
+    return () => clearInterval(tw);
   }, []));
 
   return (

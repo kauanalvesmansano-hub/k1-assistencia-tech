@@ -51,9 +51,13 @@ const PAUSA_HUMANO = 12 * 60 * 60 * 1000; // pediu atendente: IA fica quieta 12 
 
 // ---------- sessão salva no Supabase (não precisa ler o QR de novo ao reiniciar) ----------
 async function sessaoSupabase() {
+  const cache = new Map(); // guarda na memória para responder rápido (menos idas ao banco)
   const ler = async (chave) => {
+    if (cache.has(chave)) return cache.get(chave);
     const { data } = await sb.from('wa_sessao').select('valor').eq('chave', chave).maybeSingle();
-    return data ? JSON.parse(data.valor, BufferJSON.reviver) : null;
+    const v = data ? JSON.parse(data.valor, BufferJSON.reviver) : null;
+    cache.set(chave, v);
+    return v;
   };
   const gravar = async (chave, v) => {
     const { error } = await sb.from('wa_sessao').upsert({ chave, valor: JSON.stringify(v, BufferJSON.replacer) });
@@ -75,17 +79,22 @@ async function sessaoSupabase() {
           return r;
         },
         set: async (dados) => {
-          const tarefas = [];
+          const linhas = [], apagarChaves = [];
           for (const tipo in dados) for (const id in dados[tipo]) {
-            const v = dados[tipo][id];
-            tarefas.push(v ? gravar(`${tipo}-${id}`, v) : apagar(`${tipo}-${id}`));
+            const v = dados[tipo][id], chave = `${tipo}-${id}`;
+            cache.set(chave, v || null);
+            if (v) linhas.push({ chave, valor: JSON.stringify(v, BufferJSON.replacer) }); else apagarChaves.push(chave);
           }
-          await Promise.all(tarefas);
+          for (let i = 0; i < linhas.length; i += 200) {
+            const { error } = await sb.from('wa_sessao').upsert(linhas.slice(i, i + 200));
+            if (error) console.log('Erro ao salvar chaves do WhatsApp:', semChave(error.message));
+          }
+          if (apagarChaves.length) await sb.from('wa_sessao').delete().in('chave', apagarChaves);
         },
       },
     },
     salvarCreds: () => gravar('creds', creds),
-    limpar: () => sb.from('wa_sessao').delete().neq('chave', ''),
+    limpar: () => { cache.clear(); return sb.from('wa_sessao').delete().neq('chave', ''); },
   };
 }
 
@@ -259,6 +268,7 @@ async function responder(jid) {
   const cfg = await configLoja();
   if (cfg.ia_ligada === false) return;
   let resp = await respostaIA(telefone, texto);
+  console.log(resp ? 'IA respondeu.' : 'IA ficou quieta (atendimento humano ou sem resposta).');
   if (!resp) return;
   if (resp.includes('[HUMANO]')) { resp = resp.replace('[HUMANO]', '').trim(); pausados.set(jid, Date.now() + PAUSA_HUMANO); }
   // cliente mandou áudio → responde em áudio (e também por escrito quando tem link, lista ou resumo)
@@ -298,9 +308,11 @@ async function iniciar() {
     }
   });
   sock.ev.on('messages.upsert', ({ messages, type }) => {
-    if (type !== 'notify') return;
     for (const m of messages) {
       const jid = m.key.remoteJid || '';
+      const idade = Date.now() / 1000 - Number(m.messageTimestamp || 0);
+      if (type !== 'notify' && !(type === 'append' && idade < 120)) continue; // ignora histórico antigo
+      if (!m.key.fromMe) console.log(`Mensagem recebida (${type}) de ${jid.split('@')[1] || '?'}${m.message ? '' : ' — sem conteúdo (não deu para abrir)'}`);
       const pessoa = jid.endsWith('@s.whatsapp.net') || isLidUser(jid);
       if (m.key.fromMe) {
         // você respondeu pelo celular: a IA fica quieta com esse cliente por 12 h
@@ -349,6 +361,9 @@ setInterval(async () => {
 
 // ---------- não deixar o servidor gratuito dormir (o Render desliga após 15 min sem visitas) ----------
 if (E.RENDER_EXTERNAL_URL) setInterval(() => fetch(E.RENDER_EXTERNAL_URL).catch(() => {}), 10 * 60 * 1000);
+
+// avisa o app a cada minuto que o robô continua ligado
+setInterval(() => estado().catch(() => {}), 60 * 1000);
 
 setInterval(() => processarFila().catch((e) => console.log('Erro fila:', e.message)), INTERVALO_FILA);
 iniciar().catch((e) => { console.error(e); process.exit(1); });
