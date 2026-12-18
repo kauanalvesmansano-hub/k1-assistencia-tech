@@ -5,6 +5,7 @@ import { Screen, Button, Banner } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 import { STATUS, reais, hoje } from '../src/os';
+import { conferirPecas } from '../src/alertaPecas';
 import { BUILD_ATUAL, verificarAtualizacao, instalarAtualizacao } from '../src/atualizacao';
 
 export default function Home() {
@@ -13,6 +14,7 @@ export default function Home() {
   const [wa, setWa] = useState(null);
   const [atend, setAtend] = useState(0);
   const [nova, setNova] = useState(null);
+  const [faltam, setFaltam] = useState(0);
   const [baixando, setBaixando] = useState(null);
   const [aviso, setAviso] = useState('');
 
@@ -41,6 +43,7 @@ export default function Home() {
     const lerWa = () => sb.from('wa_estado').select('conectado,atualizado_em').maybeSingle()
       .then(({ data }) => setWa(data ? data.conectado && Date.now() - new Date(data.atualizado_em).getTime() < 3 * 60 * 1000 : null));
     const tw = setInterval(lerWa, 15000);
+    conferirPecas().then((l) => setFaltam(l.length)).catch(() => {}); // avisa (com voz) se faltar peça
     (async () => {
       const ini = hoje().slice(0, 8) + '01';
       const [{ data: os }, { data: fin }, { data: est }] = await Promise.all([
@@ -91,6 +94,7 @@ export default function Home() {
       <Text style={styles.h3}>Ações rápidas</Text>
       <Link href="/nova-os" asChild><Button title="+ Nova Ordem de Serviço" /></Link>
       <Link href="/minhas-os" asChild><Button title="Ordens de Serviço" variant="ghost" /></Link>
+      <Link href="/pecas" asChild><Button title={`Peças${faltam ? ` — ⚠️ ${faltam} em falta` : ''}`} variant="ghost" /></Link>
       <Link href="/atendimentos" asChild><Button title={`Atendimentos da IA${atend ? ` (${atend} em andamento)` : ''}`} variant="ghost" /></Link>
       <Link href="/financeiro" asChild><Button title="Financeiro (entradas e gastos)" variant="ghost" /></Link>
       <Link href="/loja" asChild><Button title="Loja e WhatsApp automático" variant="ghost" /></Link>

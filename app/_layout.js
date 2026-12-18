@@ -55,6 +55,7 @@ export default function Layout() {
         <Stack.Screen name="treinar-ia" options={{ title: 'Treinar a IA' }} />
         <Stack.Screen name="loja" options={{ title: 'Loja e WhatsApp' }} />
         <Stack.Screen name="minhas-os" options={{ title: 'Minhas OS' }} />
+        <Stack.Screen name="pecas" options={{ title: 'Peças / Estoque' }} />
       </Stack>
     </>
   );
