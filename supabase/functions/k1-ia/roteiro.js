@@ -1,6 +1,6 @@
 // Roteiro de atendimento da K1 (igual a um vendedor): abertura → aparelho → defeito → urgência → horário → confirmar.
 // Se o cliente sair do roteiro (pergunta preço, horário, endereço...), a IA responde e volta para a etapa em que estava.
-import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario } from './core.js';
+import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario, sorteia, nomeAtendente } from './core.js';
 
 export const ETAPAS = ['abertura', 'aparelho', 'defeito', 'urgencia', 'horario', 'confirmar'];
 const NOME_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -144,7 +144,7 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, agora = ne
       if (ap) a.dados.aparelho = ap;
       if (df) a.dados.defeito = df;
       a.etapa = proxima(a);
-      const ab = `Olá! 👋 Aqui é a assistente da ${loja?.nome || 'K1 Assistência Técnica'}. Vou te ajudar a agendar o conserto${ap || df ? ` (${[ap, df].filter(Boolean).join(' — ')})` : ''}.`;
+      const ab = `${sorteia(['Oi', 'Olá'])}! Aqui é a ${nomeAtendente(loja)}, da ${loja?.nome || 'K1 Assistência Técnica'} 😊 ${sorteia(['Vou te ajudar com o conserto', 'Já vou cuidar do seu atendimento', 'Pode deixar que eu te ajudo'])}${ap || df ? ` (${[ap, df].filter(Boolean).join(' — ')})` : ''}.`;
       return { resposta: `${ab}\n${pergunta(a.etapa, a, loja, agora)}`, atendimento: a, humano: false };
     }
     const r = responder({ texto, modelo, loja, ordens, agora });
@@ -157,7 +157,7 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, agora = ne
 
   if (intencao === 'humano' && cls.confianca >= 0.6) {
     a.status = 'humano';
-    return { resposta: 'Certo! Já chamei o técnico, ele vai continuar seu atendimento por aqui. 👍', atendimento: a, humano: true };
+    return { resposta: 'Claro! Já chamei o técnico, ele continua seu atendimento por aqui 👍', atendimento: a, humano: true };
   }
   if (/^(cancela|cancelar|desisto|deixa pra la|nao quero mais)/.test(n)) {
     a.status = 'cancelado';

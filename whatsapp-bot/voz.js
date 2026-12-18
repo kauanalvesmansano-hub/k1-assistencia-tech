@@ -78,16 +78,16 @@ function paraFala(t) {
 }
 
 // texto -> áudio de voz do WhatsApp (ogg/opus). Retorna { buffer, segundos } ou null
-async function falar(texto) {
+async function falar(texto, voz = 'feminina') {
   if (!vozDisponivel()) return null;
-  const wav = tmp('wav'), ogg = tmp('ogg');
+  const wav = tmp('wav'), ogg = tmp('ogg'), mp3 = wav.slice(0, -4) + '.mp3';
   try {
-    const r = await pedir({ tipo: 'falar', texto: paraFala(texto), wav });
+    const r = await pedir({ tipo: 'falar', texto: paraFala(texto), wav, voz });
     if (!r.ok) { console.log('Erro na fala:', r.erro); return null; }
-    await ffmpeg(['-i', wav, '-c:a', 'libopus', '-b:a', '32k', '-ac', '1', '-ar', '48000', ogg]);
-    const tamanho = fs.statSync(wav).size;
-    return { buffer: fs.readFileSync(ogg), segundos: Math.max(2, Math.round(tamanho / 44100)) };
-  } catch (e) { console.log('Erro ao gerar áudio:', e.message); return null; } finally { apagar(wav, ogg); }
+    await ffmpeg(['-i', r.arquivo || wav, '-c:a', 'libopus', '-b:a', '32k', '-ac', '1', '-ar', '48000', ogg]);
+    const buffer = fs.readFileSync(ogg);
+    return { buffer, segundos: Math.max(2, Math.round(buffer.length / 4000)) };
+  } catch (e) { console.log('Erro ao gerar áudio:', e.message); return null; } finally { apagar(wav, ogg, mp3); }
 }
 
 module.exports = { ouvir, falar, paraFala, vozDisponivel };

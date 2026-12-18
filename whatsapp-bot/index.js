@@ -139,7 +139,8 @@ async function digitarEEnviar(jid, texto) {
 
 // grava e envia um áudio de voz (mostra "gravando áudio..." antes, igual uma pessoa)
 async function falarEEnviar(jid, texto) {
-  const a = await voz.falar(texto);
+  const cfgV = await configLoja();
+  const a = await voz.falar(texto, cfgV.voz || 'feminina');
   if (!a) return false;
   ultimoEnvioRobo.add(jid);
   setTimeout(() => ultimoEnvioRobo.delete(jid), 30000);
@@ -153,7 +154,7 @@ async function falarEEnviar(jid, texto) {
 // texto com link, lista ou confirmação também vai escrito (o cliente consegue clicar/ler depois)
 const precisaTexto = (t) => /https?:\/\/|•|Vou confirmar|Horário de atendimento|OS #/.test(t);
 async function configLoja() {
-  const { data } = await sb.from('lojas').select('ia_ligada,responder_audio,avisos_audio').eq('dono', DONO).maybeSingle();
+  const { data } = await sb.from('lojas').select('ia_ligada,responder_audio,avisos_audio,voz,atendente_nome,atender_ligacao,nome').eq('dono', DONO).maybeSingle();
   return data || {};
 }
 
@@ -309,6 +310,26 @@ async function iniciar() {
       setTimeout(() => iniciar().catch((e) => console.log('Erro ao reconectar:', e.message)), espera);
     }
   });
+  // ligação no WhatsApp: o WhatsApp não deixa robô atender a chamada de voz,
+  // então recusa na hora e já manda um áudio (com voz real) + texto chamando para conversar por aqui
+  sock.ev.on('call', async (chamadas) => {
+    for (const c of chamadas) {
+      if (c.status !== 'offer' || c.isGroup) continue;
+      const cfg = await configLoja();
+      if (cfg.atender_ligacao === false) continue;
+      const jid = c.from;
+      console.log('Ligação recebida — respondendo por áudio.');
+      await esperar(aleatorio(1500, 3000));
+      await sock.rejectCall(c.id, c.from).catch((e) => console.log('Erro ao recusar ligação:', e.message));
+      const eu = (cfg.atendente_nome || 'Júlia').trim(), loja = cfg.nome || 'K1 Assistência Técnica';
+      const fala = `Oi! Aqui é a ${eu}, da ${loja}. Não consigo atender ligação agora, mas pode me mandar um áudio ou uma mensagem aqui mesmo que eu já te respondo, tá bom?`;
+      await esperar(aleatorio(1000, 2000));
+      const foi = await falarEEnviar(jid, fala);
+      if (!foi) await digitarEEnviar(jid, fala);
+      else { await esperar(aleatorio(800, 1500)); await digitarEEnviar(jid, `Oi! Aqui é a ${eu}, da ${loja} 😊 Pode me mandar áudio ou mensagem que eu te respondo rapidinho!`); }
+    }
+  });
+
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     for (const m of messages) {
       const jid = m.key.remoteJid || '';

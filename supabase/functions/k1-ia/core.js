@@ -92,18 +92,32 @@ export function tabelaHorario(horarios) {
 const NOME_ST = { aguardando: 'Aguardando atendimento', aguardando_peca: 'Aguardando peça', manutencao: 'Em manutenção', realizado: 'Serviço realizado — *pronto para retirada*', entregue: 'Entregue' };
 const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 const num = (n) => String(n).padStart(4, '0');
-export const MENU = 'Posso te ajudar com:\n1️⃣ Orçar / agendar conserto\n2️⃣ Status da sua OS\n3️⃣ Horário de funcionamento\n4️⃣ Endereço da loja\n5️⃣ Falar com o técnico';
+export const MENU = 'Posso te ajudar com:\n1️⃣ Orçar / agendar conserto\n2️⃣ Andamento do seu aparelho\n3️⃣ Horário\n4️⃣ Endereço\n5️⃣ Falar com o técnico';
+// escolhe uma frase diferente a cada vez (conversa mais natural, menos repetitiva)
+export const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)];
+export const nomeAtendente = (L) => (L && String(L.atendente_nome || '').trim()) || 'Júlia';
 const ATALHO = { '2': 'status_os', '3': 'horario', '4': 'localizacao', '5': 'humano' };
 
 export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   const n = normalizar(texto);
   let { intencao, confianca } = ATALHO[n] ? { intencao: ATALHO[n], confianca: 1 } : classificar(modelo, texto);
-  if (!intencao || confianca < 0.55) return { intencao: null, confianca, resposta: `Desculpe, não entendi muito bem 😅\n${MENU}`, humano: false };
   const L = loja || {};
+  const eu = nomeAtendente(L), loj = L.nome || 'K1 Assistência Técnica';
+  if (!intencao || confianca < 0.55) return { intencao: null, confianca, humano: false, resposta: sorteia([
+    `Hmm, acho que não entendi direitinho 😅 Pode me explicar de outro jeito?\n${MENU}`,
+    `Desculpa, não peguei bem o que você precisa. Me conta de novo?\n${MENU}`,
+    `Não entendi muito bem 🙈 É sobre algum destes assuntos?\n${MENU}`]) };
   const H = situacaoHorario(L.horarios, agora);
   let r = '', humano = false;
   switch (intencao) {
-    case 'saudacao': r = `Olá! 👋 Aqui é a ${L.nome || 'K1 Assistência Técnica'}. ${H.texto}\n${MENU}`; break;
+    case 'saudacao': {
+      const tudo = /tudo|td|blz|beleza|joia|como vai|bom\b/.test(n);
+      r = `${sorteia(['Oi', 'Olá', 'Oii'])}! ${tudo ? sorteia(['Tudo ótimo por aqui, e com você? ', 'Tudo bem sim, graças a Deus! E você? ']) : ''}Aqui é a ${eu}, da ${loj} 😊\n${sorteia(['Como posso te ajudar hoje?', 'Em que posso te ajudar?', 'Me conta, o que aconteceu com seu aparelho?'])}\n${MENU}`;
+      break;
+    }
+    case 'como_vai': r = sorteia(['Tudo ótimo, e você? 😊 Em que posso te ajudar?', 'Tudo bem sim! E por aí? Me conta como posso te ajudar.', 'Estou bem, obrigada por perguntar! 😄 Precisa de ajuda com algum aparelho?']); break;
+    case 'despedida': r = sorteia(['Até mais! Qualquer coisa é só me chamar 😊', 'Tchau! Fico à disposição 👋', 'Até logo! Precisando, estamos aqui 🐺']); break;
+    case 'eh_robo': r = `Sou a ${eu}, a atendente virtual da ${loj} 😊 Consigo te ajudar com orçamento, agendamento, andamento do conserto, horário e endereço. Se preferir falar com o técnico, é só dizer "quero falar com o técnico".`; break;
     case 'aberto_agora': r = H.texto; break;
     case 'horario': r = `${H.texto}\n\n*Horário de atendimento:*\n${tabelaHorario(L.horarios)}`; break;
     case 'localizacao':
@@ -126,8 +140,8 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
     }
     case 'garantia': r = `Nossos serviços têm garantia${L.info_extra ? '. ' + L.info_extra : ' de 90 dias'}.`; break;
     case 'pagamento': r = `Formas de pagamento: ${L.formas_pagamento || 'Pix, dinheiro e cartão'}.`; break;
-    case 'agradecimento': r = 'Nós que agradecemos! 🐺 Qualquer coisa é só chamar.'; break;
-    case 'humano': r = 'Certo! Já chamei o técnico, ele vai te responder por aqui assim que puder. 👍'; humano = true; break;
+    case 'agradecimento': r = sorteia(['Imagina! Qualquer coisa é só chamar 😊', 'Por nada! Estamos à disposição 🐺', 'Eu que agradeço! Precisando, é só me chamar.']); break;
+    case 'humano': r = sorteia(['Claro! Já avisei o técnico, ele te responde por aqui assim que puder 👍', 'Pode deixar, já chamei o técnico pra falar com você 😉']); humano = true; break;
     default: r = MENU;
   }
   return { intencao, confianca, resposta: r, humano };

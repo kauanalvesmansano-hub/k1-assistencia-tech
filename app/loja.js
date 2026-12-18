@@ -1,11 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Switch, Image } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
-import { Screen, Field, Button, Card } from '../src/ui';
+import { Screen, Field, Button, Card, Chip } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 
-const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true, responder_audio: true, avisos_audio: false, formas_pagamento: 'Pix, dinheiro e cartão',
+const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true, responder_audio: true, avisos_audio: false, formas_pagamento: 'Pix, dinheiro e cartão', atendente_nome: 'Júlia', voz: 'feminina', atender_ligacao: true,
   horarios: { seg: '08:00-18:00', ter: '08:00-18:00', qua: '08:00-18:00', qui: '08:00-18:00', sex: '08:00-18:00', sab: '08:00-12:00', dom: '' } };
 const ROBO = 'https://k1-robo-whatsapp.onrender.com';
 const DIAS = [['seg', 'Segunda'], ['ter', 'Terça'], ['qua', 'Quarta'], ['qui', 'Quinta'], ['sex', 'Sexta'], ['sab', 'Sábado'], ['dom', 'Domingo']];
@@ -80,6 +80,15 @@ export default function Loja() {
         <View style={styles.sw}><Text style={styles.swT}>Avisar cliente quando o status mudar</Text><Switch value={l.avisos_ligados} onValueChange={set('avisos_ligados')} trackColor={{ true: C.red }} /></View>
         <View style={styles.sw}><Text style={styles.swT}>IA própria da K1 responde os clientes</Text><Switch value={l.ia_ligada} onValueChange={set('ia_ligada')} trackColor={{ true: C.red }} /></View>
         <View style={styles.sw}><Text style={styles.swT}>Responder em áudio quando o cliente mandar áudio</Text><Switch value={l.responder_audio} onValueChange={set('responder_audio')} trackColor={{ true: C.red }} /></View>
+        <Text style={[styles.h4, { marginTop: 14 }]}>Atendente</Text>
+        <Field label="Nome da atendente (como ela se apresenta)" value={l.atendente_nome} onChangeText={set('atendente_nome')} placeholder="Júlia" />
+        <Text style={{ color: C.mut, fontSize: 12, marginBottom: 6 }}>Voz dos áudios</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {[['feminina', 'Feminina (Francisca)'], ['thalita', 'Feminina jovem (Thalita)'], ['masculina', 'Masculina (Antônio)']].map(([v, t]) => (
+            <Chip key={v} title={t} on={(l.voz || 'feminina') === v} onPress={() => set('voz')(v)} />
+          ))}
+        </View>
+        <View style={styles.sw}><Text style={styles.swT}>Quando o cliente ligar: recusar e responder na hora com áudio</Text><Switch value={l.atender_ligacao !== false} onValueChange={set('atender_ligacao')} trackColor={{ true: C.red }} /></View>
         <View style={styles.sw}><Text style={styles.swT}>Avisos de status também em áudio</Text><Switch value={l.avisos_audio} onValueChange={set('avisos_audio')} trackColor={{ true: C.red }} /></View>
       </Card>
 

@@ -1,6 +1,6 @@
 # Voz da K1 (100% local, sem IA paga):
 #  - ouvir (áudio -> texto): Vosk, modelo pequeno em português
-#  - falar (texto -> áudio): Piper, voz pt_BR
+#  - falar (texto -> áudio): voz neural Edge (natural, grátis) e, sem internet, Piper (local)
 # Fica rodando junto com o robô e recebe pedidos em JSON, um por linha (stdin -> stdout).
 import json
 import os
@@ -33,6 +33,18 @@ def ouvir(caminho_wav):
     return " ".join(p for p in partes if p).strip()
 
 
+VOZES = {"feminina": "pt-BR-FranciscaNeural", "masculina": "pt-BR-AntonioNeural", "thalita": "pt-BR-ThalitaMultilingualNeural"}
+
+
+def falar_real(texto, caminho_mp3, voz):
+    # voz neural (soa como gente de verdade). Precisa de internet; se falhar, usa a voz local (Piper)
+    import asyncio
+    import edge_tts
+    com = edge_tts.Communicate(texto, VOZES.get(voz, VOZES["feminina"]), rate="+4%")
+    asyncio.run(com.save(caminho_mp3))
+    return caminho_mp3
+
+
 def falar(texto, caminho_wav):
     global _tts
     if _tts is None:
@@ -53,7 +65,11 @@ for linha in sys.stdin:
         if req.get("tipo") == "ouvir":
             resp["texto"] = ouvir(req["wav"])
         elif req.get("tipo") == "falar":
-            resp["wav"] = falar(req["texto"], req["wav"])
+            try:
+                resp["arquivo"] = falar_real(req["texto"], req["wav"][:-4] + ".mp3", req.get("voz") or "feminina")
+            except Exception as e:
+                sys.stderr.write("voz real falhou, usando a local: %s\n" % e)
+                resp["arquivo"] = falar(req["texto"], req["wav"])
         resp["ok"] = True
     except Exception as e:  # nunca derruba o robô
         resp["ok"] = False
