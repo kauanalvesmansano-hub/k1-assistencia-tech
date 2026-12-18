@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
   const { dono, telefone, texto } = await req.json().catch(() => ({}));
   if (!dono || !texto || !telefone) return Response.json({ erro: "envie dono, telefone e texto" }, { status: 400 });
 
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false } });
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false }, db: { schema: Deno.env.get("K1_SCHEMA") || "assistencia" } });
   const tel = soNum(telefone), tel8 = tel.slice(-8);
   const [{ data: loja, error: e1 }, { data: frases }, { data: ordens }, { data: ats }] = await Promise.all([
     sb.from("lojas").select("*").eq("dono", dono).maybeSingle(),

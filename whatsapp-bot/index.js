@@ -21,7 +21,9 @@ for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'LOJA_DONO']) {
 // tira espaços e quebras de linha que vêm junto quando a chave é colada no painel
 const CHAVE = String(E.SUPABASE_SERVICE_KEY || '').replace(/\s+/g, '');
 const URL_SB = String(E.SUPABASE_URL || '').trim();
-const sb = createClient(URL_SB, CHAVE, { auth: { persistSession: false } });
+// K1 Digital: banco único. A Assistência fica na gaveta "assistencia" (SUPABASE_SCHEMA=assistencia no painel do Render).
+const SCHEMA = String(E.SUPABASE_SCHEMA || 'public').trim();
+const sb = createClient(URL_SB, CHAVE, { auth: { persistSession: false }, db: { schema: SCHEMA } });
 const DONO = String(E.LOJA_DONO || '').trim();
 // nunca escrever a chave nos registros, nem em mensagens de erro
 const semChave = (m) => String(m || '').split(CHAVE).join('***').replace(/sb_secret_\S+/g, 'sb_secret_***').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '***');
