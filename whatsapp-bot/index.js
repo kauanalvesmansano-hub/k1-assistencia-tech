@@ -225,6 +225,8 @@ async function respostaIA(telefone, textoCliente) {
 // junta mensagens seguidas do mesmo cliente e responde uma vez só
 const pendentes = new Map(); // jid -> { textos, timer, msgKey }
 const pausados = new Map();
+const pausaInicio = new Map(); // jid -> quando a pausa começou
+const pausar = (jid) => { pausados.set(jid, Date.now() + PAUSA_HUMANO); pausaInicio.set(jid, Date.now()); };
 const xingamentos = new Map(); // jid -> quantas vezes xingou (zera em 6 h)
 const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const PALAVROES = 'porra|caralho|caralh[oa]|merda|bosta|puta|puto|putaria|fdp|filh[oa] da puta|vsf|vai se f[ou]der|vai tomar no|tnc|tomar no cu|cuzao|cuzona|\\bcu\\b|arrombad[oa]|desgracad[oa]|lixo de|idiota|imbecil|otari[oa]|babaca|burr[oa]|retardad[oa]|corn[oa]|vagabund[oa]|piranha|safad[oa]|pqp|krl|crl|fudid[oa]|foder|fuder|escrot[oa]|nojent[oa]|lazarent[oa]|inutil|incompetente|ladr[aã]o|ladra|golpista';
@@ -268,7 +270,16 @@ async function responder(jid) {
   }
   const texto = textos.join('\n');
   await sb.from('wa_conversa').insert({ telefone: tel8, papel: 'cliente', texto });
-  if ((pausados.get(jid) || 0) > Date.now()) { console.log('IA pausada para este cliente (você respondeu pelo celular).'); return; }
+  if ((pausados.get(jid) || 0) > Date.now()) {
+    // se você tocou em "Devolver para a IA" no app depois da pausa, a IA volta a responder
+    const inicio = pausaInicio.get(jid) || 0;
+    const { data: at } = await sb.from('atendimentos').select('status,atualizado_em').eq('dono', DONO)
+      .like('telefone', `%${tel8}`).order('atualizado_em', { ascending: false }).limit(1).maybeSingle();
+    if (at && at.status === 'em_andamento' && new Date(at.atualizado_em).getTime() > inicio) {
+      pausados.delete(jid); pausaInicio.delete(jid);
+      console.log('IA devolvida pelo app — voltando a responder este cliente.');
+    } else { console.log('IA pausada para este cliente (você respondeu pelo celular).'); return; }
+  }
   await esperar(aleatorio(500, 1500));             // "viu" a mensagem
   await sock.readMessages([p.key]).catch(() => {});
   const cfg = await configLoja();
@@ -290,7 +301,7 @@ async function responder(jid) {
   let resp = await respostaIA(telefone, texto);
   console.log(resp ? 'IA respondeu.' : 'IA ficou quieta (atendimento humano ou sem resposta).');
   if (!resp) return;
-  if (resp.includes('[HUMANO]')) { resp = resp.replace('[HUMANO]', '').trim(); pausados.set(jid, Date.now() + PAUSA_HUMANO); }
+  if (resp.includes('[HUMANO]')) { resp = resp.replace('[HUMANO]', '').trim(); pausar(jid); }
   // cliente mandou áudio → responde em áudio (e também por escrito quando tem link, lista ou resumo)
   let foiAudio = false;
   if (p.audio && cfg.responder_audio !== false) foiAudio = await falarEEnviar(jid, resp);
@@ -359,7 +370,7 @@ async function iniciar() {
       if (m.key.fromMe) {
         // você respondeu pelo celular: a IA fica quieta com esse cliente por 12 h
         if (pessoa && !ultimoEnvioRobo.has(jid) &&
-          (m.message?.conversation || m.message?.extendedTextMessage)) pausados.set(jid, Date.now() + PAUSA_HUMANO);
+          (m.message?.conversation || m.message?.extendedTextMessage)) pausar(jid);
         continue;
       }
       if (!pessoa) continue; // ignora grupos, status e canais
