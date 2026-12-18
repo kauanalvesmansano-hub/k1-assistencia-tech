@@ -127,7 +127,7 @@ async function jidDoTelefone(tel) {
 }
 const idsDoRobo = new Set(); // ids das mensagens que o próprio robô mandou
 async function enviar(jid, conteudo) {
-  const m = await enviar(jid, conteudo);
+  const m = await sock.sendMessage(jid, conteudo);
   if (m?.key?.id) { idsDoRobo.add(m.key.id); setTimeout(() => idsDoRobo.delete(m.key.id), 10 * 60 * 1000); }
   return m;
 }
