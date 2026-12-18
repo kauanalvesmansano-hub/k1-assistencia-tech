@@ -9,7 +9,7 @@ const pino = require('pino');
 const { createClient } = require('@supabase/supabase-js');
 const {
   default: makeWASocket, DisconnectReason, BufferJSON, initAuthCreds, proto,
-  fetchLatestBaileysVersion, Browsers, downloadMediaMessage, isLidUser,
+  fetchLatestBaileysVersion, Browsers, downloadMediaMessage, isLidUser, jidNormalizedUser,
 } = require('baileys');
 const { gerarCartao } = require('./cartao');
 const voz = require('./voz');
@@ -125,6 +125,12 @@ async function jidDoTelefone(tel) {
   }
   return null;
 }
+const idsDoRobo = new Set(); // ids das mensagens que o próprio robô mandou
+async function enviar(jid, conteudo) {
+  const m = await enviar(jid, conteudo);
+  if (m?.key?.id) { idsDoRobo.add(m.key.id); setTimeout(() => idsDoRobo.delete(m.key.id), 10 * 60 * 1000); }
+  return m;
+}
 const ultimoEnvioRobo = new Set(); // envios do próprio robô (para não confundir com resposta sua)
 async function digitarEEnviar(jid, texto) {
   ultimoEnvioRobo.add(jid);
@@ -134,7 +140,7 @@ async function digitarEEnviar(jid, texto) {
   // tempo de "digitando" curto, proporcional ao texto (1,5 a 5 s)
   await esperar(Math.min(5000, 1500 + texto.length * 10 + aleatorio(0, 800)));
   await sock.sendPresenceUpdate('paused', jid);
-  await sock.sendMessage(jid, { text: texto });
+  await enviar(jid, { text: texto });
 }
 
 // grava e envia um áudio de voz (mostra "gravando áudio..." antes, igual uma pessoa)
@@ -148,7 +154,7 @@ async function falarEEnviar(jid, texto) {
   await sock.sendPresenceUpdate('recording', jid);
   await esperar(Math.min(5000, 1000 + aleatorio(500, 1500)));
   await sock.sendPresenceUpdate('paused', jid);
-  await sock.sendMessage(jid, { audio: a.buffer, mimetype: 'audio/ogg; codecs=opus', ptt: true });
+  await enviar(jid, { audio: a.buffer, mimetype: 'audio/ogg; codecs=opus', ptt: true });
   return true;
 }
 // texto com link, lista ou confirmação também vai escrito (o cliente consegue clicar/ler depois)
@@ -187,7 +193,7 @@ async function processarFila() {
           await sock.presenceSubscribe(jid).catch(() => {});
           await sock.sendPresenceUpdate('composing', jid); await esperar(aleatorio(1000, 2500));
           await sock.sendPresenceUpdate('paused', jid);
-          await sock.sendMessage(jid, { image: imagem, caption: it.mensagem });
+          await enviar(jid, { image: imagem, caption: it.mensagem });
           if (cfg.avisos_audio) { await esperar(aleatorio(800, 1500)); await falarEEnviar(jid, it.mensagem); }
           await sb.from('wa_fila').update({ status: 'enviado', enviado_em: new Date().toISOString() }).eq('id', it.id);
           await sb.from('wa_conversa').insert({ telefone: final8(jid.split('@')[0]), papel: 'robo', texto: it.mensagem });
@@ -347,8 +353,9 @@ async function iniciar() {
       if (c.status !== 'offer' || c.isGroup) continue;
       const cfg = await configLoja();
       if (cfg.atender_ligacao === false) continue;
-      const jid = c.from;
+      const jid = jidNormalizedUser(c.callerPn || c.from); // número de quem ligou (sem o ":aparelho")
       console.log('Ligação recebida — respondendo por áudio.');
+      try {
       await esperar(aleatorio(1500, 3000));
       await sock.rejectCall(c.id, c.from).catch((e) => console.log('Erro ao recusar ligação:', e.message));
       const eu = (cfg.atendente_nome || 'Júlia').trim(), loja = cfg.nome || 'K1 Assistência Técnica';
@@ -357,6 +364,8 @@ async function iniciar() {
       const foi = await falarEEnviar(jid, fala);
       if (!foi) await digitarEEnviar(jid, fala);
       else { await esperar(aleatorio(800, 1500)); await digitarEEnviar(jid, `Oi! Aqui é a ${eu}, da ${loja} 😊 Pode me mandar áudio ou mensagem que eu te respondo rapidinho!`); }
+      console.log(foi ? 'Áudio da ligação enviado.' : 'Voz indisponível — mandei por texto.');
+      } catch (e) { console.log('Erro ao responder a ligação:', e.message); }
     }
   });
 
@@ -367,12 +376,9 @@ async function iniciar() {
       if (type !== 'notify' && !(type === 'append' && idade < 120)) continue; // ignora histórico antigo
       if (!m.key.fromMe) console.log(`Mensagem recebida (${type}) de ${jid.split('@')[1] || '?'}${m.message ? '' : ' — sem conteúdo (não deu para abrir)'}`);
       const pessoa = jid.endsWith('@s.whatsapp.net') || isLidUser(jid);
-      if (m.key.fromMe) {
-        // você respondeu pelo celular: a IA fica quieta com esse cliente por 12 h
-        if (pessoa && !ultimoEnvioRobo.has(jid) &&
-          (m.message?.conversation || m.message?.extendedTextMessage)) pausar(jid);
-        continue;
-      }
+      // mensagens enviadas pelo número da loja (por você ou pelo robô) não pausam mais a IA:
+      // ela responde todas as mensagens dos clientes
+      if (m.key.fromMe) continue;
       if (!pessoa) continue; // ignora grupos, status e canais
       receber(m).catch((e) => console.log('Erro ao receber:', e.message));
     }
