@@ -297,9 +297,10 @@ async function responder(jid) {
     const resto = semAcento(texto).replace(XINGAMENTO_G, ' ').replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter((w) => w.length > 2);
     const aviso = n === 1 ? 'Entendo que você possa estar chateado(a), e quero muito te ajudar 🙏 Só peço que a gente converse com respeito, tá bom? Me conta o que aconteceu.'
       : n === 2 ? 'Vou continuar te atendendo, mas peço novamente: sem xingamentos, por favor. Aqui a gente trata todo mundo com respeito e espera o mesmo. Em que posso te ajudar?'
-      : 'Com palavrões eu não consigo continuar o atendimento. Quando quiser conversar com respeito, estou aqui para resolver o seu problema. Se preferir, o técnico pode falar com você depois.';
+      : n === 3 ? 'Com palavrões eu não consigo continuar o atendimento. Quando quiser conversar com respeito, estou aqui para resolver o seu problema. Se preferir, o técnico pode falar com você depois.'
+      : 'Agora chega! 😠 Para de encher o saco, que eu estou trabalhando. Quando quiser resolver o seu aparelho com educação, é só mandar mensagem.';
     console.log(`Cliente xingou (${n}ª vez) — pedindo respeito.`);
-    if (n >= 4) return; // depois do 3º aviso, não fica respondendo xingamento
+    if (n >= 5) return; // depois do aviso bravo, não responde mais xingamento
     await digitarEEnviar(jid, aviso);
     if (resto.length < 3 || n >= 3) return; // só xingou: para aqui; se tinha uma pergunta junto, responde também
     await esperar(aleatorio(800, 1500));
