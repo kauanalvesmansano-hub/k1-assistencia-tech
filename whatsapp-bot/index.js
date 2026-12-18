@@ -224,7 +224,12 @@ async function respostaIA(telefone, textoCliente) {
 
 // junta mensagens seguidas do mesmo cliente e responde uma vez só
 const pendentes = new Map(); // jid -> { textos, timer, msgKey }
-const pausados = new Map();  // jid -> até quando a IA fica quieta
+const pausados = new Map();
+const xingamentos = new Map(); // jid -> quantas vezes xingou (zera em 6 h)
+const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+const PALAVROES = 'porra|caralho|caralh[oa]|merda|bosta|puta|puto|putaria|fdp|filh[oa] da puta|vsf|vai se f[ou]der|vai tomar no|tnc|tomar no cu|cuzao|cuzona|\\bcu\\b|arrombad[oa]|desgracad[oa]|lixo de|idiota|imbecil|otari[oa]|babaca|burr[oa]|retardad[oa]|corn[oa]|vagabund[oa]|piranha|safad[oa]|pqp|krl|crl|fudid[oa]|foder|fuder|escrot[oa]|nojent[oa]|lazarent[oa]|inutil|incompetente|ladr[aã]o|ladra|golpista';
+const XINGAMENTO = new RegExp(`(${PALAVROES})`);
+const XINGAMENTO_G = new RegExp(`(${PALAVROES})`, 'g');  // jid -> até quando a IA fica quieta
 async function receber(msg) {
   const jid = msg.key.remoteJid;
   let texto = msg.message?.conversation || msg.message?.extendedTextMessage?.text ||
@@ -268,6 +273,20 @@ async function responder(jid) {
   await sock.readMessages([p.key]).catch(() => {});
   const cfg = await configLoja();
   if (cfg.ia_ligada === false) return;
+  // cliente xingando: pede respeito; se continuar, fica mais firme (sem perder a educação)
+  if (XINGAMENTO.test(semAcento(texto))) {
+    const n = (xingamentos.get(jid) || 0) + 1; xingamentos.set(jid, n);
+    setTimeout(() => xingamentos.delete(jid), 6 * 3600 * 1000);
+    const resto = semAcento(texto).replace(XINGAMENTO_G, ' ').replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter((w) => w.length > 2);
+    const aviso = n === 1 ? 'Entendo que você possa estar chateado(a), e quero muito te ajudar 🙏 Só peço que a gente converse com respeito, tá bom? Me conta o que aconteceu.'
+      : n === 2 ? 'Vou continuar te atendendo, mas peço novamente: sem xingamentos, por favor. Aqui a gente trata todo mundo com respeito e espera o mesmo. Em que posso te ajudar?'
+      : 'Com palavrões eu não consigo continuar o atendimento. Quando quiser conversar com respeito, estou aqui para resolver o seu problema. Se preferir, o técnico pode falar com você depois.';
+    console.log(`Cliente xingou (${n}ª vez) — pedindo respeito.`);
+    if (n >= 4) return; // depois do 3º aviso, não fica respondendo xingamento
+    await digitarEEnviar(jid, aviso);
+    if (resto.length < 3 || n >= 3) return; // só xingou: para aqui; se tinha uma pergunta junto, responde também
+    await esperar(aleatorio(800, 1500));
+  }
   let resp = await respostaIA(telefone, texto);
   console.log(resp ? 'IA respondeu.' : 'IA ficou quieta (atendimento humano ou sem resposta).');
   if (!resp) return;
