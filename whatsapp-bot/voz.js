@@ -78,7 +78,32 @@ function paraFala(t) {
 }
 
 // texto -> áudio de voz do WhatsApp (ogg/opus). Retorna { buffer, segundos } ou null
+// voz clonada (ElevenLabs): só é usada se as chaves estiverem configuradas no servidor
+async function falarClonada(texto) {
+  const chave = String(process.env.ELEVENLABS_API_KEY || '').trim(), vozId = String(process.env.ELEVENLABS_VOICE_ID || '').trim();
+  if (!chave || !vozId) return null;
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vozId}?output_format=mp3_44100_128`, {
+    method: 'POST',
+    headers: { 'xi-api-key': chave, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+    // estabilidade média e semelhança alta: mantém o tom da voz original, sem "inventar" entonação
+    body: JSON.stringify({ text: texto, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.95, style: 0, use_speaker_boost: true } }),
+  });
+  if (!r.ok) { console.log('Voz clonada falhou:', r.status, (await r.text()).slice(0, 150)); return null; }
+  const mp3 = tmp('mp3');
+  fs.writeFileSync(mp3, Buffer.from(await r.arrayBuffer()));
+  return mp3;
+}
+
 async function falar(texto, voz = 'feminina') {
+  const clonada = await falarClonada(paraFala(texto)).catch((e) => { console.log('Voz clonada falhou:', e.message); return null; });
+  if (clonada) {
+    const ogg = tmp('ogg');
+    try {
+      await ffmpeg(['-i', clonada, '-c:a', 'libopus', '-b:a', '32k', '-ac', '1', '-ar', '48000', ogg]);
+      const buffer = fs.readFileSync(ogg);
+      return { buffer, segundos: Math.max(2, Math.round(buffer.length / 4000)) };
+    } catch (e) { console.log('Erro ao converter voz clonada:', e.message); } finally { apagar(clonada, ogg); }
+  }
   if (!vozDisponivel()) return null;
   const wav = tmp('wav'), ogg = tmp('ogg'), mp3 = wav.slice(0, -4) + '.mp3';
   try {
