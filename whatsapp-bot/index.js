@@ -15,6 +15,14 @@ const { gerarCartao } = require('./cartao');
 const voz = require('./voz');
 
 const E = process.env;
+// K1 Digital (banco novo): basta colar a chave secreta do banco novo em K1_DIGITAL_CHAVE no Render.
+// Com ela, o robô usa sozinho o endereço, a gaveta e a loja certos do banco novo.
+if (String(E.K1_DIGITAL_CHAVE || '').trim()) {
+  E.SUPABASE_URL = 'https://jxoiheqepgrkdxlonjey.supabase.co';
+  E.SUPABASE_SERVICE_KEY = E.K1_DIGITAL_CHAVE;
+  E.SUPABASE_SCHEMA = 'assistencia';
+  E.LOJA_DONO = E.K1_DIGITAL_LOJA || '765b9847-b20a-45e6-8b56-19aae694d4eb';
+}
 for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'LOJA_DONO']) {
   if (!E[k]) { console.error(`Falta a variável ${k} (veja o .env.example)`); process.exit(1); }
 }
