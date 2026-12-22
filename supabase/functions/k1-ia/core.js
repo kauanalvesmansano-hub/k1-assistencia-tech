@@ -98,11 +98,28 @@ export const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)
 export const nomeAtendente = (L) => (L && String(L.atendente_nome || '').trim()) || 'Júlia';
 const ATALHO = { '2': 'status_os', '3': 'horario', '4': 'localizacao', '5': 'humano' };
 
+const OFENSA = /\b(cu|caralho|porra|merda|fdp|puta|bosta|lixo|idiota|burr[oa]|otari[oa]|vagabund[oa]|feio|feia|odeio|desgraca|arrombad[oa]|lix[oa])\b/;
+export function social(texto, n, loj) {
+  if (!n) return { intencao: 'ok', resposta: sorteia(['Combinado! 👍 Se precisar de algo, é só chamar.', 'Certo! 😊 Fico à disposição.']) };
+  if (/^(ok|okay|sim|blz|beleza|certo|ta bom|ta|show|perfeito|combinado|entendi|beleza entao|fechado)$/.test(n))
+    return { intencao: 'ok', resposta: sorteia(['Combinado! 👍 Precisando de algo, estou por aqui.', 'Perfeito! Qualquer dúvida, é só me chamar 😊']) };
+  if (/(fala|diz|avisa|manda|passa|fala pro|diz pro|recado).*(tecnico|dono|chefe)|(tecnico|dono|chefe).*(recado)/.test(n))
+    return { intencao: 'recado', humano: true, resposta: 'Recado anotado! 📝 Vou repassar ao técnico agora mesmo. Posso te ajudar com mais alguma coisa?' };
+  if (OFENSA.test(n))
+    return { intencao: 'ofensa', resposta: `Sinto muito se algo não saiu como você esperava. Aqui na ${loj} queremos resolver da melhor forma. Se quiser, me conte o que aconteceu ou digite 5 para falar direto com o técnico.` };
+  if (/\b(incrivel|parabens|excelente|maravilh|top|amei|adorei|otimo atendimento|muito bom|nota 10|eu amo)\b/.test(n))
+    return { intencao: 'elogio', resposta: sorteia([`Muito obrigada! 😊 Ficamos felizes em atender você. Conte sempre com a ${loj}!`, 'Que bom ouvir isso! 🙏 Vou passar o elogio para a equipe.']) };
+  return null;
+}
+
 export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   const n = normalizar(texto);
   let { intencao, confianca } = ATALHO[n] ? { intencao: ATALHO[n], confianca: 1 } : classificar(modelo, texto);
   const L = loja || {};
   const eu = nomeAtendente(L), loj = L.nome || 'K1 Assistência Técnica';
+  // respostas profissionais para o que não é pergunta (emoji, ok, recado, elogio, ofensa)
+  const extra = social(texto, n, loj);
+  if (extra && (['recado', 'ofensa'].includes(extra.intencao) || !intencao || confianca < 0.55)) return { intencao: extra.intencao, confianca: 1, humano: !!extra.humano, resposta: extra.resposta };
   if (!intencao || confianca < 0.55) return { intencao: null, confianca, humano: false, resposta: sorteia([
     `Hmm, acho que não entendi direitinho 😅 Pode me explicar de outro jeito?\n${MENU}`,
     `Desculpa, não peguei bem o que você precisa. Me conta de novo?\n${MENU}`,
@@ -111,7 +128,7 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   let r = '', humano = false;
   switch (intencao) {
     case 'saudacao': {
-      const tudo = /tudo|td|blz|beleza|joia|como vai|bom\b/.test(n);
+      const tudo = /tudo|td|blz|beleza|joia|como vai/.test(n);
       r = `${sorteia(['Oi', 'Olá', 'Oii'])}! ${tudo ? sorteia(['Tudo ótimo por aqui, e com você? ', 'Tudo bem sim, graças a Deus! E você? ']) : ''}Aqui é a ${eu}, da ${loj} 😊\n${sorteia(['Como posso te ajudar hoje?', 'Em que posso te ajudar?', 'Me conta, o que aconteceu com seu aparelho?'])}\n${MENU}`;
       break;
     }
