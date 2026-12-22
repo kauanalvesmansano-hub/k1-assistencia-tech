@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { C } from '../src/theme';
 import * as Linking from 'expo-linking';
 import { sb } from '../src/supabase';
+import { iniciarAvisoAgenda } from '../src/avisoAgenda';
 
 export default function Layout() {
   const [sessao, setSessao] = useState(undefined);
@@ -33,6 +34,9 @@ export default function Layout() {
     if (!sessao && !naTelaLogin) router.replace('/login');
     if (sessao && naTelaLogin) router.replace('/');
   }, [sessao, seg]);
+
+  // fala em voz alta quando um cliente marca horário pela IA do WhatsApp
+  useEffect(() => (sessao ? iniciarAvisoAgenda() : undefined), [sessao?.user?.id]);
 
   return (
     <>
