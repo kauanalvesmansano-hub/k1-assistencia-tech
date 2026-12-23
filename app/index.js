@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, AppState } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
-import { Screen, Button, Banner } from '../src/ui';
+import { View, Text, StyleSheet, Alert, AppState, Pressable, Image } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { MaterialCommunityIcons as Ic } from '@expo/vector-icons';
+import { Screen, Button } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 import { STATUS, reais, hoje } from '../src/os';
@@ -9,6 +10,7 @@ import { conferirPecas } from '../src/alertaPecas';
 import { BUILD_ATUAL, verificarAtualizacao, instalarAtualizacao } from '../src/atualizacao';
 
 export default function Home() {
+  const router = useRouter();
   const [cont, setCont] = useState({});
   const [mes, setMes] = useState({ e: 0, g: 0 });
   const [wa, setWa] = useState(null);
@@ -59,15 +61,36 @@ export default function Home() {
     return () => clearInterval(tw);
   }, []));
 
+  // tocar no cartão do WhatsApp: conectar o robô ou sair da conta
+  const menuConta = () => Alert.alert('K1 Assistência Técnica', `WhatsApp automático: ${wa === null ? 'robô não configurado' : wa ? 'conectado' : 'desconectado'}`, [
+    { text: 'Conectar o WhatsApp', onPress: () => router.push('/loja') },
+    { text: 'Sair da conta', style: 'destructive', onPress: () => Alert.alert('Sair da conta', 'Tem certeza que quer sair?', [
+      { text: 'Cancelar', style: 'cancel' }, { text: 'Sair', style: 'destructive', onPress: () => sb.auth.signOut() }]) },
+    { text: 'Fechar', style: 'cancel' },
+  ]);
+  const ICONES = { aguardando: ['shield-check', 'clock-outline'], aguardando_peca: ['cog', 'package-variant-closed'], manutencao: ['wrench', 'cellphone'], realizado: ['check-circle', 'flag-checkered'] };
+  const acoes = [
+    { t: 'Nova Ordem de Serviço', i: 'plus-circle', fundo: 'clipboard-check-outline', href: '/nova-os', destaque: true },
+    { t: 'Ordens de Serviço', i: 'cube-outline', fundo: 'clipboard-text-outline', href: '/minhas-os' },
+    { t: `Peças${faltam ? ` — ⚠️ ${faltam} em falta` : ''}`, i: 'package-variant', fundo: 'cogs', href: '/pecas' },
+    { t: `Atendimentos da IA${atend ? ` (${atend} em andamento)` : ''}`, i: 'robot-outline', fundo: 'message-text-outline', href: '/atendimentos' },
+    { t: 'Financeiro (entradas e gastos)', i: 'wallet-outline', fundo: 'database', href: '/financeiro' },
+    { t: 'Loja e WhatsApp automático', i: 'storefront-outline', fundo: 'whatsapp', href: '/loja' },
+    { t: 'Venda Dispositivo', i: 'cellphone-arrow-down', fundo: 'cart-outline', href: '/vendas' },
+  ];
+
   return (
     <Screen>
-      <Banner />
-      <View style={styles.hero}>
-        <Text style={styles.hi}>K1 Assistência Técnica</Text>
-        <Text style={styles.sub}>
-          WhatsApp automático: {wa === null ? 'robô não configurado' : wa ? 'conectado ✅' : 'desconectado ⚠️'}
-        </Text>
-      </View>
+      <View style={styles.banner}><Image source={require('../assets/banner-home.jpg')} resizeMode="cover" style={{ width: '100%', height: '100%' }} /></View>
+
+      <Pressable style={styles.hero} onPress={menuConta}>
+        <Ic name="shield-check" size={40} color={C.red} />
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.hi}>K1 Assistência Técnica</Text>
+          <Text style={styles.sub}>WhatsApp automático: {wa === null ? 'robô não configurado' : wa ? 'conectado ✅' : 'desconectado ⚠️'}</Text>
+        </View>
+        <Listras />
+      </Pressable>
 
       {nova ? (
         <View style={styles.upd}>
@@ -82,36 +105,91 @@ export default function Home() {
 
       <View style={styles.grid}>
         {STATUS.slice(0, 4).map((s) => (
-          <View key={s.id} style={[styles.stat, { borderLeftColor: s.cor, borderLeftWidth: 4 }]}>
-            <Text style={styles.num}>{cont[s.id] || 0}</Text>
-            <Text style={styles.lbl}>{s.nome}</Text>
+          <View key={s.id} style={styles.stat}>
+            <Ic name={ICONES[s.id][0]} size={30} color="#fff" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.num}>{cont[s.id] || 0}</Text>
+              <Text style={styles.lbl}>{s.nome}</Text>
+            </View>
+            <Ic name={ICONES[s.id][1]} size={28} color={s.id === 'aguardando' ? C.red : '#fff'} />
+            <Listras />
           </View>
         ))}
-        <View style={styles.stat}><Text style={[styles.num, { color: C.green, fontSize: 18 }]}>{reais(mes.e)}</Text><Text style={styles.lbl}>Entradas do mês</Text></View>
-        <View style={styles.stat}><Text style={[styles.num, { color: C.red2, fontSize: 18 }]}>{reais(mes.g)}</Text><Text style={styles.lbl}>Gastos do mês</Text></View>
+        <View style={[styles.stat, styles.statVerde]}>
+          <Ic name="cash-multiple" size={30} color={C.green} />
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={[styles.num, { color: C.green, fontSize: 19 }]} numberOfLines={1} adjustsFontSizeToFit>{reais(mes.e)}</Text>
+            <Text style={styles.lbl}>Entradas do mês</Text>
+          </View>
+          <Ic name="chart-line-variant" size={26} color={C.green} />
+        </View>
+        <View style={styles.stat}>
+          <Ic name="database" size={30} color={C.red} />
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={[styles.num, { color: C.red2, fontSize: 19 }]} numberOfLines={1} adjustsFontSizeToFit>{reais(mes.g)}</Text>
+            <Text style={styles.lbl}>Gastos do mês</Text>
+          </View>
+          <Ic name="chart-bar" size={26} color={C.red} />
+        </View>
       </View>
 
-      <Text style={styles.h3}>Ações rápidas</Text>
-      <Link href="/nova-os" asChild><Button title="+ Nova Ordem de Serviço" /></Link>
-      <Link href="/minhas-os" asChild><Button title="Ordens de Serviço" variant="ghost" /></Link>
-      <Link href="/pecas" asChild><Button title={`Peças${faltam ? ` — ⚠️ ${faltam} em falta` : ''}`} variant="ghost" /></Link>
-      <Link href="/atendimentos" asChild><Button title={`Atendimentos da IA${atend ? ` (${atend} em andamento)` : ''}`} variant="ghost" /></Link>
-      <Link href="/financeiro" asChild><Button title="Financeiro (entradas e gastos)" variant="ghost" /></Link>
-      <Link href="/loja" asChild><Button title="Loja e WhatsApp automático" variant="ghost" /></Link>
-      <Button title="Sair da conta" variant="ghost" onPress={() => sb.auth.signOut()} />
-      <Text style={{ color: C.mut2, fontSize: 11, textAlign: 'center', marginTop: 12 }}>Versão 1.0.0 · build {BUILD_ATUAL || 'dev'}</Text>
+      <View style={styles.secao}>
+        <Ic name="lightning-bolt" size={30} color={C.red} />
+        <Text style={styles.h3}>Ações rápidas</Text>
+        <View style={styles.secaoLinha} />
+      </View>
+      {acoes.map((a) => (
+        <Pressable key={a.href} onPress={() => router.push(a.href)} style={({ pressed }) => [styles.acao, a.destaque && styles.acaoDestaque, pressed && { opacity: 0.75 }]}>
+          <Ic name={a.i} size={30} color="#fff" />
+          <Text style={styles.acaoT} numberOfLines={1}>{a.t}</Text>
+          <Ic name={a.fundo} size={34} color="rgba(255,255,255,0.25)" style={{ marginRight: 8 }} />
+          <Ic name="chevron-double-right" size={30} color={C.red} />
+        </Pressable>
+      ))}
+
+      <View style={styles.rodape}>
+        <View style={styles.rodapeLinha} />
+        <Ic name="shield-check" size={22} color={C.red} />
+        <Text style={styles.versao}>Versão 1.0.0 • build {BUILD_ATUAL || 'dev'}</Text>
+        <View style={styles.rodapeLinha} />
+      </View>
     </Screen>
   );
 }
 
+// as listras vermelhas no canto dos cartões (igual ao desenho)
+function Listras() {
+  return (
+    <View style={styles.listras} pointerEvents="none">
+      {[0, 1, 2, 3].map((k) => <View key={k} style={styles.listra} />)}
+    </View>
+  );
+}
+
+const borda = { borderColor: C.red, borderWidth: 1.5, shadowColor: C.red, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 8 };
 const styles = StyleSheet.create({
+  topo: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8, borderBottomWidth: 2, borderColor: C.red, paddingBottom: 6 },
+  topoK1: { color: C.red, fontSize: 26, fontWeight: '900' },
+  topoT: { color: '#fff', fontSize: 24, fontWeight: '800' },
+  banner: { width: '100%', aspectRatio: 720 / 294, borderRadius: 18, overflow: 'hidden', marginBottom: 12, ...borda },
   upd: { backgroundColor: C.redDeep, borderRadius: 16, padding: 14, marginBottom: 14 },
-  hero: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 18, padding: 18, marginBottom: 16 },
-  hi: { color: C.txt, fontSize: 22, fontWeight: '800' },
-  sub: { color: C.mut, fontSize: 12, marginTop: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 11, marginBottom: 8 },
-  stat: { width: '47%', flexGrow: 1, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 16, padding: 14 },
-  num: { color: C.txt, fontSize: 24, fontWeight: '800' },
-  lbl: { color: C.mut, fontSize: 11, marginTop: 4 },
-  h3: { color: C.txt, fontSize: 15, fontWeight: '700', marginTop: 18, marginBottom: 4 },
+  hero: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0c0606', borderRadius: 18, padding: 16, marginBottom: 14, overflow: 'hidden', ...borda },
+  hi: { color: C.txt, fontSize: 19, fontWeight: '800' },
+  sub: { color: '#ddd', fontSize: 13, marginTop: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 11, marginBottom: 6 },
+  stat: { width: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#0c0606', borderRadius: 16, padding: 12, minHeight: 82, overflow: 'hidden', ...borda },
+  statVerde: { borderColor: C.green, shadowColor: C.green },
+  num: { color: C.txt, fontSize: 26, fontWeight: '800' },
+  lbl: { color: '#ddd', fontSize: 12, marginTop: 2 },
+  listras: { position: 'absolute', right: 6, bottom: 6, flexDirection: 'row', gap: 4 },
+  listra: { width: 7, height: 16, backgroundColor: C.red, opacity: 0.85, transform: [{ skewX: '-25deg' }] },
+  secao: { flexDirection: 'row', alignItems: 'center', marginTop: 14, marginBottom: 10 },
+  h3: { color: C.txt, fontSize: 20, fontWeight: '800', marginLeft: 6 },
+  secaoLinha: { flex: 1, height: 3, backgroundColor: C.red, marginLeft: 12, borderRadius: 2 },
+  acao: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0c0606', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 10, ...borda },
+  acaoDestaque: { backgroundColor: '#8f0a10' },
+  acaoT: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '700', marginLeft: 14 },
+  rodape: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginBottom: 6, gap: 8 },
+  rodapeLinha: { flex: 1, height: 2, backgroundColor: C.red, opacity: 0.6 },
+  versao: { color: '#fff', fontSize: 13, fontWeight: '700' },
 });

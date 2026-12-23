@@ -15,6 +15,7 @@ const ST = {
   confirmado: { nome: 'Agendado', cor: C.green },
   humano: { nome: 'Com o técnico', cor: C.amber },
   cancelado: { nome: 'Cancelado', cor: C.mut },
+  venda: { nome: 'Venda separada', cor: C.green },
   convertido: { nome: 'Virou OS', cor: C.mut },
 };
 const FILTROS = [['', 'Todos'], ['em_andamento', 'Em andamento'], ['confirmado', 'Agendados'], ['humano', 'Com o técnico'], ['convertido', 'Viraram OS']];

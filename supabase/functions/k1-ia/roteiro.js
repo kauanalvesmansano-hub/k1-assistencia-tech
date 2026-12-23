@@ -1,6 +1,7 @@
 // Roteiro de atendimento da K1 (igual a um vendedor): abertura → aparelho → defeito → urgência → horário → confirmar.
 // Se o cliente sair do roteiro (pergunta preço, horário, endereço...), a IA responde e volta para a etapa em que estava.
 import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario, sorteia, nomeAtendente } from './core.js';
+import { vender } from './venda.js';
 
 export const ETAPAS = ['abertura', 'aparelho', 'defeito', 'urgencia', 'horario', 'confirmar'];
 const NOME_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -130,9 +131,14 @@ function precoEstimado(loja, d) {
 
 // ---------- conversa ----------
 // a = atendimento atual (ou null). Retorna { resposta, atendimento (novo estado ou null), humano }
-export function conversar({ texto, atendimento, modelo, loja, ordens, agora = new Date() }) {
+export function conversar({ texto, atendimento, modelo, loja, ordens, aparelhos = [], agora = new Date() }) {
   const n = normalizar(texto);
   const cls = classificar(modelo, texto);
+  // venda de aparelhos: se o cliente quer COMPRAR, o vendedor atende (o conserto segue igual)
+  if (!atendimento || String(atendimento.etapa || '').startsWith('venda')) {
+    const v = vender({ texto, atendimento, aparelhos, loja, cls });
+    if (v) return v;
+  }
   const intencao = ['1', '6'].includes(n) ? 'conserto' : cls.intencao;
 
   // sem atendimento aberto: só abre o roteiro se o cliente quer consertar/orçar algo

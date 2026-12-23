@@ -33,7 +33,25 @@ export function iniciarAvisoAgenda(intervalo = 20000) {
       Alert.alert('🗓️ Novo agendamento', txt);
     } catch { /* sem internet: tenta de novo no próximo ciclo */ }
   }
-  conferir();
-  timer = setInterval(conferir, intervalo);
+  // venda: a IA separou um aparelho para um cliente no WhatsApp
+  async function conferirVendas() {
+    try {
+      const desde = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+      const { data } = await sb.from('vendas_interesse').select('id,nome,telefone,aparelho_texto')
+        .eq('status', 'separado').gte('criado_em', desde).order('criado_em').limit(20);
+      if (parado || !data?.length) return;
+      const ja = new Set(JSON.parse((await AsyncStorage.getItem(CHAVE + '_vendas')) || '[]'));
+      const novos = data.filter((v) => !ja.has(v.id));
+      if (!novos.length) return;
+      for (const v of novos) ja.add(v.id);
+      await AsyncStorage.setItem(CHAVE + '_vendas', JSON.stringify([...ja].slice(-200)));
+      const txt = novos.map((v) => `${v.nome || 'Um cliente'} quer comprar ${v.aparelho_texto || 'um aparelho'}.`).join(' ');
+      falar(`Atenção! Nova venda pelo WhatsApp. ${txt} O aparelho foi separado.`);
+      Alert.alert('🔥 Nova venda pelo WhatsApp', txt + '\nVeja em Venda Dispositivo.');
+    } catch { /* sem internet: tenta de novo no próximo ciclo */ }
+  }
+  const ciclo = () => { conferir(); conferirVendas(); };
+  ciclo();
+  timer = setInterval(ciclo, intervalo);
   return () => { parado = true; clearInterval(timer); };
 }

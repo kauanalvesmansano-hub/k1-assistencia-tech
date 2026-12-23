@@ -1,3 +1,4 @@
+import { Text as RNText } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -49,7 +50,8 @@ export default function Layout() {
           contentStyle: { backgroundColor: C.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'K1 Assistência Tech' }} />
+        <Stack.Screen name="index" options={{ title: 'K1 Assistência Tech', headerTitle: () => (
+          <RNText style={{ fontSize: 22, fontWeight: '900', color: C.txt }}><RNText style={{ color: C.red }}>K1</RNText> Assistência Tech</RNText>) }} />
         <Stack.Screen name="nova-senha" options={{ title: 'Nova senha' }} />
         <Stack.Screen name="login" options={{ title: 'Entrar', headerShown: false }} />
         <Stack.Screen name="nova-os" options={{ title: 'Ordem de Serviço' }} />
@@ -60,6 +62,7 @@ export default function Layout() {
         <Stack.Screen name="loja" options={{ title: 'Loja e WhatsApp' }} />
         <Stack.Screen name="minhas-os" options={{ title: 'Minhas OS' }} />
         <Stack.Screen name="pecas" options={{ title: 'Peças / Estoque' }} />
+        <Stack.Screen name="vendas" options={{ title: 'Venda Dispositivo' }} />
       </Stack>
     </>
   );

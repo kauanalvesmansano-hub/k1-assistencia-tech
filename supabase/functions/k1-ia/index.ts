@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
   const { dono, telefone, texto } = await req.json().catch(() => ({}));
   if (!dono || !texto || !telefone) return Response.json({ erro: "envie dono, telefone e texto" }, { status: 400 });
 
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false }, db: { schema: Deno.env.get("K1_SCHEMA") || "assistencia" } });
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, chave, { auth: { persistSession: false }, db: { schema: Deno.env.get("K1_SCHEMA") || (Deno.env.get("SUPABASE_URL")!.includes("jxoiheqepgrkdxlonjey") ? "assistencia" : "public") } });
   const tel = soNum(telefone), tel8 = tel.slice(-8);
   const [{ data: loja, error: e1 }, { data: frases }, { data: ordens }, { data: ats }] = await Promise.all([
     sb.from("lojas").select("*").eq("dono", dono).maybeSingle(),
@@ -34,9 +34,11 @@ Deno.serve(async (req) => {
   const idade = ultimo ? Date.now() - new Date(ultimo.atualizado_em).getTime() : Infinity;
   if (ultimo?.status === "humano" && idade < 12 * HORA) return Response.json({ resposta: null, humano: true, motivo: "técnico assumiu" });
   const ativo = ultimo?.status === "em_andamento" && idade < 24 * HORA ? ultimo : null;
+  // aparelhos à venda (se a loja usa a Venda Dispositivo)
+  const { data: aparelhos } = await sb.from("aparelhos_venda").select("id,marca,modelo,memoria,cor,estado,bateria,garantia,preco,quantidade,observacao,ativo").eq("dono", dono).gt("quantidade", 0).limit(200);
 
   const minhas = (ordens || []).filter((o) => soNum(o.telefone).slice(-8) === tel8);
-  const r = conversar({ texto, atendimento: ativo, modelo: treinar(frases), loja, ordens: minhas });
+  const r = conversar({ texto, atendimento: ativo, modelo: treinar(frases), loja, ordens: minhas, aparelhos: aparelhos || [] });
 
   if (r.atendimento) {
     const a = r.atendimento;
@@ -47,6 +49,9 @@ Deno.serve(async (req) => {
     await sb.from("atendimentos").update({ status: "humano", atualizado_em: new Date().toISOString() }).eq("id", ultimo.id);
   } else if (r.humano) {
     await sb.from("atendimentos").insert({ dono, telefone: tel, etapa: "abertura", status: "humano" });
+  }
+  if (r.interesse) {
+    await sb.from("vendas_interesse").insert({ dono, telefone: tel, ...r.interesse });
   }
   if (!r.atendimento && !r.intencao && !r.humano) {
     await sb.from("ia_nao_entendeu").insert({ dono, telefone: tel8, texto: String(texto).slice(0, 500) });

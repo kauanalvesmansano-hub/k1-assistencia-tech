@@ -1,0 +1,4 @@
+-- Venda de dispositivos (aplicado em 23/12/2026 no banco do K1 Assistência Tech)
+-- tabelas: public.aparelhos_venda (estoque à venda) e public.vendas_interesse (clientes que a IA separou)
+-- ia_treino: nova intenção 'comprar_aparelho' (30 frases)
+-- (ver migrações venda_dispositivos e ia_treino_comprar_aparelho no Supabase)
