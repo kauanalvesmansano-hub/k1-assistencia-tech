@@ -15,7 +15,14 @@
       }
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O K1 Assistência usa a câmera para tirar foto das peças.",
+          "photosPermission": "O K1 Assistência usa a galeria para escolher a foto das peças."
+        }
+      ]
     ],
     "icon": "./assets/icon.png",
     "splash": {
