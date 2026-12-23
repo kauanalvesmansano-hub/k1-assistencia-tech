@@ -1,6 +1,6 @@
 // Roteiro de atendimento da K1 (igual a um vendedor): abertura → aparelho → defeito → urgência → horário → confirmar.
 // Se o cliente sair do roteiro (pergunta preço, horário, endereço...), a IA responde e volta para a etapa em que estava.
-import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario, sorteia, nomeAtendente, localizacaoLoja, saudacaoHora } from './core.js';
+import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario, sorteia, nomeAtendente, localizacaoLoja, saudacaoHora, ehOfensa } from './core.js';
 import { vender } from './venda.js';
 
 export const ETAPAS = ['abertura', 'aparelho', 'defeito', 'urgencia', 'horario', 'confirmar'];
@@ -11,7 +11,7 @@ const FORA = { preco: 'Perguntou o valor', horario: 'Perguntou o horário', aber
 const DEFEITOS = [
   [/tela|display|touch|lcd/, 'Troca de tela'], [/vidro|vidrinho/, 'Troca de vidro'], [/bateria|descarreg|nao segura carga|inchad/, 'Bateria'],
   [/conector|nao carrega|carregador|entrada|carga/, 'Conector de carga'], [/camera|foto/, 'Câmera'], [/molhou|agua|caiu na/, 'Contato com água'],
-  [/nao liga|desligou|apagou|morto/, 'Não liga'], [/senha|bloque|conta google|icloud/, 'Desbloqueio'], [/travando|lento|sistema|atualiz|software|formatar/, 'Software'],
+  [/nao liga|desligou|apagou|morto/, 'Não liga'], [/esquent|superaquec/, 'Bateria'], [/senha|bloque|conta google|icloud/, 'Desbloqueio'], [/travando|lento|sistema|atualiz|software|formatar/, 'Software'],
   [/som|alto falante|microfone|auricular|nao escuto/, 'Áudio'], [/placa/, 'Reparo em placa'],
 ];
 export function extrairDefeito(t) {
@@ -165,9 +165,11 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, aparelhos 
   const intencao = ['1', '6'].includes(n) ? 'conserto' : cls.intencao;
 
   // sem atendimento aberto: só abre o roteiro se o cliente quer consertar/orçar algo
+  if (!atendimento && ehOfensa(n)) { const r0 = responder({ texto, modelo, loja, ordens, agora }); return { resposta: r0.resposta, atendimento: null, humano: r0.humano, intencao: r0.intencao }; }
   if (!atendimento) {
     const temProblema = extrairDefeito(texto);
-    if (intencao === 'conserto' || (temProblema && cls.confianca < 0.6 && intencao !== 'status_os') || (intencao === 'preco' && !precoEstimado(loja, { aparelho: extrairAparelho(texto), defeito: temProblema }))) {
+    const INFO = ['status_os', 'horario', 'aberto_agora', 'localizacao', 'pagamento', 'garantia', 'agradecimento', 'despedida', 'saudacao', 'humano'];
+    if (intencao === 'conserto' || (temProblema && !(INFO.includes(intencao) && cls.confianca >= 0.6)) || (intencao === 'preco' && !precoEstimado(loja, { aparelho: extrairAparelho(texto), defeito: temProblema }))) {
       const a = { etapa: 'abertura', status: 'em_andamento', dados: {}, fora: [] };
       const ap = extrairAparelho(texto), df = extrairDefeito(texto);
       if (ap) a.dados.aparelho = ap;

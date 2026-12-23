@@ -103,11 +103,13 @@ export const saudacaoHora = (agora = new Date()) => { const h = Math.floor(agora
 const ATALHO = { '2': 'status_os', '3': 'horario', '4': 'localizacao', '5': 'humano' };
 
 const OFENSA = /\b(cu|caralho|porra|merda|fdp|puta|bosta|lixo|idiota|burr[oa]|otari[oa]|vagabund[oa]|feio|feia|odeio|desgraca|arrombad[oa]|lix[oa])\b/;
+export const ehOfensa = (n) => OFENSA.test(n);
 export function social(texto, n, loj) {
+  if (/^(k{3,}|(ha){2,}h?|(rs){2,}|hehe+|kk+ ?\W*)$/.test(n)) return { intencao: 'risada', resposta: sorteia(['😄😄 Posso te ajudar em mais alguma coisa?', 'Hahaha 😄 Fico à disposição se precisar de algo!']) };
   if (!n) return { intencao: 'ok', resposta: sorteia(['Combinado! 👍 Se precisar de algo, é só chamar.', 'Certo! 😊 Fico à disposição.']) };
   if (/^(ok|okay|sim|blz|beleza|certo|ta bom|ta|show|perfeito|combinado|entendi|beleza entao|fechado)$/.test(n))
     return { intencao: 'ok', resposta: sorteia(['Combinado! 👍 Precisando de algo, estou por aqui.', 'Perfeito! Qualquer dúvida, é só me chamar 😊']) };
-  if (/(fala|diz|avisa|manda|passa|fala pro|diz pro|recado).*(tecnico|dono|chefe)|(tecnico|dono|chefe).*(recado)/.test(n))
+  if (!/(falar com|quero falar|chama o|chamar o|chame o|atendente humano)/.test(n) && /(fala|diz|avisa|manda|passa|fala pro|diz pro|recado).*(tecnico|dono|chefe)|(tecnico|dono|chefe).*(recado)/.test(n))
     return { intencao: 'recado', humano: true, resposta: 'Recado anotado! 📝 Vou repassar ao técnico agora mesmo. Posso te ajudar com mais alguma coisa?' };
   if (OFENSA.test(n))
     return { intencao: 'ofensa', resposta: `Sinto muito se algo não saiu como você esperava. Aqui na ${loj} queremos resolver da melhor forma. Se quiser, me conte o que aconteceu ou digite 5 para falar direto com o técnico.` };
@@ -119,6 +121,11 @@ export function social(texto, n, loj) {
 export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   const n = normalizar(texto);
   let { intencao, confianca } = ATALHO[n] ? { intencao: ATALHO[n], confianca: 1 } : classificar(modelo, texto);
+  // reforço por palavras-chave quando a IA fica em dúvida
+  if (!ATALHO[n] && (confianca < 0.55 || !intencao)) {
+    if (/\b(minha os|ordem de servico|numero da os|os \d+|(ta|esta|ficou|ja ta) pronto|ficou pronta|ja posso buscar|posso buscar)\b/.test(n)) { intencao = 'status_os'; confianca = 0.9; }
+    else if (/\b(parcel|cartao|credito|debito|pix|forma de pagamento|pagar)\b/.test(n)) { intencao = 'pagamento'; confianca = 0.9; }
+  }
   const L = loja || {};
   const eu = nomeAtendente(L), loj = L.nome || 'K1 Assistência Técnica';
   // respostas profissionais para o que não é pergunta (emoji, ok, recado, elogio, ofensa)
@@ -133,7 +140,8 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   switch (intencao) {
     case 'saudacao': {
       const tudo = /tudo|td|blz|beleza|joia|como vai/.test(n);
-      r = `${saudacaoHora(agora)}! ${tudo ? sorteia(['Tudo ótimo por aqui, obrigada por perguntar! E com você? ', 'Tudo bem sim, graças a Deus! E você? ']) : ''}Seja muito bem-vindo(a) à ${loj}. Eu sou a ${eu} e vou cuidar do seu atendimento 😊\n${sorteia(['Como posso te ajudar hoje?', 'Em que posso ser útil?', 'Me conta, o que está acontecendo com o seu aparelho?'])}\n${MENU}`;
+      const cumpr = (n.match(/\b(bom dia|boa tarde|boa noite)\b/) || [])[1];
+      r = `${cumpr ? cumpr[0].toUpperCase() + cumpr.slice(1) : saudacaoHora(agora)}! ${tudo ? sorteia(['Tudo ótimo por aqui, obrigada por perguntar! E com você? ', 'Tudo bem sim, graças a Deus! E você? ']) : ''}Seja muito bem-vindo(a) à ${loj}. Eu sou a ${eu} e vou cuidar do seu atendimento 😊\n${sorteia(['Como posso te ajudar hoje?', 'Em que posso ser útil?', 'Me conta, o que está acontecendo com o seu aparelho?'])}\n${MENU}`;
       break;
     }
     case 'como_vai': r = sorteia(['Tudo ótimo, e você? 😊 Em que posso te ajudar?', 'Tudo bem sim! E por aí? Me conta como posso te ajudar.', 'Estou bem, obrigada por perguntar! 😄 Precisa de ajuda com algum aparelho?']); break;

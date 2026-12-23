@@ -4,7 +4,9 @@
 // Nunca inventa estoque, desconto ou urgência: só fala do que está cadastrado no app.
 import { normalizar, sorteia, localizacaoLoja, saudacaoHora } from './core.js';
 // defeito = é conserto, não compra
-const DEFEITO = /\b(quebr|trinc|rachad|nao liga|nao carrega|molhou|caiu|tela|display|bateria viciada|descarrega|travando|lento|conserto|consertar|arrumar|reparo|manutencao|defeito|estragou|parou)/;
+const DEFEITO = /\b(quebr|trinc|rachad|nao liga|nao carrega|molhou|caiu|tela|display|bateria|descarrega|travando|lento|conserto|consertar|arrumar|reparo|manutencao|defeito|estragou|parou|troca (de |da |do |o |a )?(bateria|tela|vidro|conector|camera|alto falante|botao)|conector|esquent|oxid)/;
+// acessórios (capinha, película...): não estão no estoque de aparelhos, então o técnico responde
+const ACESSORIO = /\b(capinha|capa|capas|pelicula|peliculas|fone|fones|cabo|cabos|carregador|carregadores|suporte|acessorio|acessorios|smartwatch|relogio)\b/;
 const extrairDefeitoSimples = (t) => DEFEITO.test(normalizar(t));
 
 const reais = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,7 +34,7 @@ export function lerOrcamento(n) {
 // acha aparelhos do estoque que combinam com o texto ("iphone 11", "galaxy a54", "redmi")
 export function acharAparelhos(texto, aparelhos) {
   const n = normalizar(texto);
-  const pal = n.split(' ').filter((w) => w.length >= 2 && !['tem', 'voces', 'vcs', 'quero', 'um', 'uma', 'o', 'a', 'de', 'do', 'da', 'pra', 'para', 'quanto', 'ta', 'esta', 'custa', 'valor', 'preco', 'celular', 'aparelho', 'venda', 'vende', 'comprar'].includes(w));
+  const pal = n.split(' ').filter((w) => (w.length >= 2 || /^\d$/.test(w)) && !['tem', 'voces', 'vcs', 'quero', 'um', 'uma', 'o', 'a', 'de', 'do', 'da', 'pra', 'para', 'quanto', 'ta', 'esta', 'custa', 'valor', 'preco', 'celular', 'aparelho', 'venda', 'vende', 'comprar'].includes(w));
   if (!pal.length) return [];
   const pont = aparelhos.map((a) => {
     const alvo = normalizar(`${a.marca || ''} ${a.modelo} ${a.memoria || ''} ${a.cor || ''}`);
@@ -84,6 +86,9 @@ export function vender({ texto, atendimento, aparelhos, loja, cls }) {
     if (!querComprar && !precoDeAparelho) return null;
   }
 
+  if (!emVenda && ACESSORIO.test(n) && !temDefeito && /\b(tem|vende|vendem|vcs|voces|quanto|preco|valor|compr)/.test(n)) {
+    return { resposta: `${saudacaoHora()}! Aqui é a ${(loja && String(loja.atendente_nome || '').trim()) || 'Júlia'} 😊 Sobre acessórios, vou confirmar agora com o técnico o que temos disponível e o valor, para te passar a informação certinha. Ele te responde aqui em instantes! 🙏`, atendimento: null, humano: true };
+  }
   const a = emVenda ? { ...atendimento, dados: { ...(atendimento.dados || {}) }, fora: [...(atendimento.fora || [])] }
     : { etapa: 'venda_inicio', status: 'em_andamento', dados: {}, fora: [] };
   const d = a.dados;
