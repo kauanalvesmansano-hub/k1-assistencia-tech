@@ -1,11 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Alert, Image, ImageBackground } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system';
-import { Screen, Field, Button, Card } from '../src/ui';
+import { Screen, Field, Button } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 import { emFalta, conferirPecas } from '../src/alertaPecas';
@@ -13,6 +13,10 @@ import { emFalta, conferirPecas } from '../src/alertaPecas';
 const VAZIA = { nome: '', quantidade: '0', minimo: '1', custo: '', observacao: '' };
 const PADRAO = ['Tela', 'Bateria', 'Conector de carga']; // já vêm cadastradas na primeira vez
 const BALDE = 'pecas-fotos';
+// imagens prontas das peças padrão (aparecem até o técnico tirar uma foto de verdade)
+const IMG_PADRAO = { tela: require('../assets/pecas/tela.png'), bateria: require('../assets/pecas/bateria.png'), conector: require('../assets/pecas/conector.png') };
+const imgPadrao = (nome) => { const n = String(nome || '').toLowerCase(); return n.includes('tela') || n.includes('display') ? IMG_PADRAO.tela : n.includes('bateria') ? IMG_PADRAO.bateria : n.includes('conector') ? IMG_PADRAO.conector : null; };
+const FUNDO_FORM = require('../assets/fundo.jpg');
 const DESFAZER_MS = 2 * 60 * 1000; // tocou "+" por engano: o "−" logo em seguida desfaz o gasto
 
 const reais = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
@@ -164,7 +168,7 @@ export default function Pecas() {
         return (
           <View key={p.id} style={[styles.item, falta && { borderColor: C.red, borderWidth: 2 }]}>
             <Pressable style={styles.foto} onPress={() => foto(p)}>
-              {url ? <Image source={{ uri: url }} style={styles.fotoImg} /> : <Text style={styles.fotoVazia}>📷{'\n'}foto</Text>}
+              {url ? <Image source={{ uri: url }} style={styles.fotoImg} /> : imgPadrao(p.nome) ? <Image source={imgPadrao(p.nome)} style={styles.fotoImg} /> : <Text style={styles.fotoVazia}>📷{'\n'}foto</Text>}
             </Pressable>
             <Pressable style={{ flex: 1 }} onPress={() => editar(p)} onLongPress={() => apagar(p)}>
               <Text style={styles.nome}>{p.nome}</Text>
@@ -182,8 +186,8 @@ export default function Pecas() {
       {!lista.length ? <Text style={{ color: C.mut, textAlign: 'center', marginTop: 10 }}>Nenhuma peça cadastrada ainda.</Text> : null}
       <Text style={styles.dica}>Toque na foto para trocar · toque na peça para editar · segure para apagar{'\n'}+ comprou (entra o gasto no financeiro) · − tirou/usou uma peça</Text>
 
-      <Card>
-        <Text style={styles.h3}>{editando ? 'Editar peça' : 'Adicionar peça'}</Text>
+      <ImageBackground source={FUNDO_FORM} resizeMode="cover" style={styles.formFundo} imageStyle={{ opacity: 0.28, borderRadius: 18 }}>
+        <Text style={styles.formTitulo}>{editando ? '✏️ Editar peça' : '➕ Adicionar peça'}</Text>
         <Field label="Nome da peça" value={f.nome} onChangeText={set('nome')} placeholder="Tela Galaxy A12" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label="Quantidade" value={f.quantidade} onChangeText={set('quantidade')} keyboardType="number-pad" /></View>
@@ -193,13 +197,15 @@ export default function Pecas() {
         <Field label="Observação / fornecedor" value={f.observacao} onChangeText={set('observacao')} placeholder="opcional" />
         <Button title={editando ? 'Salvar alterações' : 'Adicionar peça'} onPress={salvar} />
         {editando ? <Button title="Cancelar edição" variant="ghost" onPress={() => { setEditando(null); setF(VAZIA); }} /> : null}
-      </Card>
+      </ImageBackground>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   h3: { color: C.txt, fontSize: 15, fontWeight: '800', marginBottom: 8 },
+  formFundo: { backgroundColor: '#0c0606', borderRadius: 18, padding: 16, marginBottom: 20, overflow: 'hidden', borderWidth: 1.5, borderColor: C.red, shadowColor: C.red, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
+  formTitulo: { color: '#fff', fontSize: 18, fontWeight: '900', marginBottom: 10, textShadowColor: C.red, textShadowRadius: 8 },
   alerta: { backgroundColor: C.red, borderRadius: 12, padding: 12, marginBottom: 10 },
   msg: { color: C.green, fontWeight: '700', marginBottom: 6 },
   editandoAviso: { color: C.txt, backgroundColor: C.surface2, borderRadius: 8, padding: 8, marginBottom: 6, fontSize: 12 },

@@ -1,0 +1,2 @@
+-- Fotos e vídeos do aparelho na OS (aplicado em 23/12/2026): gaveta privada 'os-midia'
+-- (foto JPEG / vídeo MP4 até 40 MB, máx. 2 mil arquivos por conta, cada conta só na própria pasta)

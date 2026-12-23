@@ -96,6 +96,10 @@ export const MENU = 'Posso te ajudar com:\n1️⃣ Orçar / agendar conserto\n2�
 // escolhe uma frase diferente a cada vez (conversa mais natural, menos repetitiva)
 export const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)];
 export const nomeAtendente = (L) => (L && String(L.atendente_nome || '').trim()) || 'Júlia';
+// link do mapa da loja: o cadastrado ou um gerado pelo endereço (o cliente toca e o GPS abre)
+export const linkMapa = (L) => (L && L.maps_link) || (L && L.endereco ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(L.endereco)}` : '');
+export const localizacaoLoja = (L) => (L && L.endereco ? `📍 *${L.endereco}*\n🗺️ Como chegar: ${linkMapa(L)}` : '');
+export const saudacaoHora = (agora = new Date()) => { const h = Math.floor(agoraSP(agora).min / 60); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const ATALHO = { '2': 'status_os', '3': 'horario', '4': 'localizacao', '5': 'humano' };
 
 const OFENSA = /\b(cu|caralho|porra|merda|fdp|puta|bosta|lixo|idiota|burr[oa]|otari[oa]|vagabund[oa]|feio|feia|odeio|desgraca|arrombad[oa]|lix[oa])\b/;
@@ -121,24 +125,24 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   const extra = social(texto, n, loj);
   if (extra && (['recado', 'ofensa'].includes(extra.intencao) || !intencao || confianca < 0.55)) return { intencao: extra.intencao, confianca: 1, humano: !!extra.humano, resposta: extra.resposta };
   if (!intencao || confianca < 0.55) return { intencao: null, confianca, humano: false, resposta: sorteia([
-    `Hmm, acho que não entendi direitinho 😅 Pode me explicar de outro jeito?\n${MENU}`,
-    `Desculpa, não peguei bem o que você precisa. Me conta de novo?\n${MENU}`,
-    `Não entendi muito bem 🙈 É sobre algum destes assuntos?\n${MENU}`]) };
+    `Peço desculpas, não compreendi muito bem 🙏 Poderia me explicar de outra forma, por favor?\n${MENU}`,
+    `Desculpe, quero te ajudar da melhor forma e não entendi direitinho. Poderia me contar de novo?\n${MENU}`,
+    `Perdão, não consegui entender. Seria sobre algum destes assuntos?\n${MENU}`]) };
   const H = situacaoHorario(L.horarios, agora);
   let r = '', humano = false;
   switch (intencao) {
     case 'saudacao': {
       const tudo = /tudo|td|blz|beleza|joia|como vai/.test(n);
-      r = `${sorteia(['Oi', 'Olá', 'Oii'])}! ${tudo ? sorteia(['Tudo ótimo por aqui, e com você? ', 'Tudo bem sim, graças a Deus! E você? ']) : ''}Aqui é a ${eu}, da ${loj} 😊\n${sorteia(['Como posso te ajudar hoje?', 'Em que posso te ajudar?', 'Me conta, o que aconteceu com seu aparelho?'])}\n${MENU}`;
+      r = `${saudacaoHora(agora)}! ${tudo ? sorteia(['Tudo ótimo por aqui, obrigada por perguntar! E com você? ', 'Tudo bem sim, graças a Deus! E você? ']) : ''}Seja muito bem-vindo(a) à ${loj}. Eu sou a ${eu} e vou cuidar do seu atendimento 😊\n${sorteia(['Como posso te ajudar hoje?', 'Em que posso ser útil?', 'Me conta, o que está acontecendo com o seu aparelho?'])}\n${MENU}`;
       break;
     }
     case 'como_vai': r = sorteia(['Tudo ótimo, e você? 😊 Em que posso te ajudar?', 'Tudo bem sim! E por aí? Me conta como posso te ajudar.', 'Estou bem, obrigada por perguntar! 😄 Precisa de ajuda com algum aparelho?']); break;
     case 'despedida': r = sorteia(['Até mais! Qualquer coisa é só me chamar 😊', 'Tchau! Fico à disposição 👋', 'Até logo! Precisando, estamos aqui 🐺']); break;
-    case 'eh_robo': r = `Sou a ${eu}, a atendente virtual da ${loj} 😊 Consigo te ajudar com orçamento, agendamento, andamento do conserto, horário e endereço. Se preferir falar com o técnico, é só dizer "quero falar com o técnico".`; break;
+    case 'eh_robo': r = `Sou a ${eu}, a atendente virtual da ${loj} 😊 Fui preparada com a experiência da nossa equipe para te ajudar com orçamento, diagnóstico inicial, agendamento, andamento do conserto, compra de aparelhos, horário e localização. Se preferir falar com o técnico, é só dizer "quero falar com o técnico" que eu chamo na hora.`; break;
     case 'aberto_agora': r = H.texto; break;
     case 'horario': r = `${H.texto}\n\n*Horário de atendimento:*\n${tabelaHorario(L.horarios)}`; break;
     case 'localizacao':
-      r = L.endereco ? `📍 Estamos em: *${L.endereco}*${L.maps_link ? `\nMapa: ${L.maps_link}` : ''}\n${H.texto}` : 'Vou confirmar o endereço com o técnico e já te passo.'; break;
+      r = L.endereco ? `Com todo prazer! Estamos aqui:\n${localizacaoLoja(L)}\n${H.texto}\nSerá um prazer receber você 😊` : 'Vou confirmar o endereço com o técnico e já te passo, tudo bem?'; break;
     case 'status_os': {
       const abertas = (ordens || []).filter((o) => o.status !== 'entregue');
       const lista = abertas.length ? abertas : (ordens || []).slice(0, 1);
@@ -155,7 +159,7 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
         : 'O valor depende do modelo e da avaliação do aparelho. Me diga o *modelo do celular* e o *defeito* que eu passo para o técnico, ou traga o aparelho para um orçamento sem compromisso.';
       break;
     }
-    case 'garantia': r = `Nossos serviços têm garantia${L.info_extra ? '. ' + L.info_extra : ' de 90 dias'}.`; break;
+    case 'garantia': r = `Todos os nossos serviços têm garantia${L.info_extra ? '. ' + L.info_extra : ' de 90 dias'} 🛡️ Se aparecer qualquer problema relacionado ao serviço feito, é só trazer o aparelho com a ordem de serviço que resolvemos sem custo.`; break;
     case 'pagamento': r = `Formas de pagamento: ${L.formas_pagamento || 'Pix, dinheiro e cartão'}.`; break;
     case 'agradecimento': r = sorteia(['Imagina! Qualquer coisa é só chamar 😊', 'Por nada! Estamos à disposição 🐺', 'Eu que agradeço! Precisando, é só me chamar.']); break;
     case 'humano': r = sorteia(['Claro! Já avisei o técnico, ele te responde por aqui assim que puder 👍', 'Pode deixar, já chamei o técnico pra falar com você 😉']); humano = true; break;

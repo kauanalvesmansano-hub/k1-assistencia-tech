@@ -1,6 +1,6 @@
 // Roteiro de atendimento da K1 (igual a um vendedor): abertura → aparelho → defeito → urgência → horário → confirmar.
 // Se o cliente sair do roteiro (pergunta preço, horário, endereço...), a IA responde e volta para a etapa em que estava.
-import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario, sorteia, nomeAtendente } from './core.js';
+import { classificar, responder, normalizar, agoraSP, DIAS, situacaoHorario, sorteia, nomeAtendente, localizacaoLoja, saudacaoHora } from './core.js';
 import { vender } from './venda.js';
 
 export const ETAPAS = ['abertura', 'aparelho', 'defeito', 'urgencia', 'horario', 'confirmar'];
@@ -33,6 +33,29 @@ const SIM = /^(sim|s|isso|pode|pode ser|confirmo|confirmado|ok|okay|beleza|blz|f
 const NAO = /^(nao|n|nada|negativo|melhor nao|outro|mudar|muda|troca)\b/;
 const PESQUISANDO = /(so|apenas|to|estou|tou)\s*(pesquis|olhando|vendo|cotando)|so queria saber|so pra saber|so uma duvida|ainda vou ver|vou pensar/;
 const URGENTE = /urgent|hoje|agora|rapido|o quanto antes|preciso logo|\bja\b|pra ontem|trabalho|emergencia/;
+
+
+// ---------- pré-diagnóstico (experiência de bancada): explica, orienta e dá o prazo médio ----------
+// Sempre deixa claro que é uma orientação: o diagnóstico definitivo é feito na avaliação.
+const DIAG = {
+  'Troca de tela': { o: 'tela trincada, manchas, listras ou toque falhando normalmente pedem a troca do conjunto da tela (display + touch). Às vezes listras vêm do cabo flex — a avaliação confirma.', c: 'se o vidro estiver trincado, evite passar o dedo nas rachaduras e, se puder, coloque uma película ou fita por cima para não se cortar.', p: '1 a 2 horas' },
+  'Troca de vidro': { o: 'quando só o vidro trincou e a imagem e o toque estão perfeitos, em muitos modelos dá para trocar só o vidro, o que sai mais em conta.', c: 'evite pressionar a área trincada para não danificar a tela por baixo.', p: '2 a 4 horas' },
+  'Bateria': { o: 'bateria que descarrega rápido, desliga sozinha com carga ou está estufada costuma estar no fim da vida útil — a troca resolve.', c: 'se a bateria estiver estufada (tela levantando ou traseira abaulada), pare de usar e de carregar o aparelho, por segurança.', p: 'cerca de 40 minutos' },
+  'Conector de carga': { o: 'quando o carregador fica folgado, só carrega em certa posição ou não carrega, na maioria das vezes é sujeira no conector ou o conector gasto. Primeiro limpamos; se não resolver, trocamos.', c: 'teste antes com outro cabo e outra fonte — às vezes o problema está no carregador.', p: 'cerca de 1 hora' },
+  'Contato com água': { o: 'aparelho que molhou precisa de limpeza técnica na placa o quanto antes, porque a oxidação avança com o tempo.', c: 'desligue o aparelho agora, NÃO tente carregar e não coloque no arroz (atrasa o atendimento). Traga o quanto antes.', p: '24 a 48 horas (secagem e limpeza da placa)' },
+  'Não liga': { o: 'aparelho que não liga pode ser bateria, conector, botão ou placa. Fazemos um teste completo para achar a causa exata antes de qualquer serviço.', c: 'deixe carregando uns 30 minutos com outro carregador antes de trazer — às vezes é só bateria zerada.', p: 'diagnóstico no mesmo dia' },
+  'Desbloqueio': { o: 'para desbloqueio, por segurança, pedimos documento e comprovação de que o aparelho é seu (nota fiscal ou caixa).', c: 'traga um documento com foto e, se tiver, a nota fiscal ou a caixa do aparelho.', p: 'varia conforme o modelo' },
+  'Software': { o: 'travamentos e lentidão normalmente se resolvem com atualização, limpeza ou reinstalação do sistema.', c: 'se possível, faça backup das fotos e contatos antes de trazer.', p: '1 a 3 horas' },
+  'Câmera': { o: 'câmera embaçada, preta ou que não foca pode ser a lente (vidro) ou o módulo da câmera — testamos na hora para indicar a peça certa.', c: 'limpe a lente com um pano macio antes, às vezes é só sujeira.', p: 'cerca de 1 hora' },
+  'Áudio': { o: 'som baixo ou falhando costuma ser sujeira na saída de som, alto-falante ou microfone com defeito.', c: 'confira se não está no modo silencioso ou conectado a algum fone Bluetooth.', p: 'cerca de 1 hora' },
+  'Reparo em placa': { o: 'reparo em placa é um serviço especializado, feito com micro-solda após um diagnóstico detalhado.', c: 'não deixe outras pessoas abrirem o aparelho antes, para não piorar o defeito.', p: '1 a 3 dias úteis' },
+};
+function preDiagnostico(defeito) {
+  const itens = String(defeito || '').split(',').map((x) => x.trim()).filter((x) => DIAG[x]);
+  if (!itens.length) return '';
+  const d = DIAG[itens[0]];
+  return `🔎 *Pelo que você descreveu:* ${d.o}\n⚠️ *Enquanto isso:* ${d.c}\n⏱️ *Prazo médio:* ${d.p} — confirmado na avaliação.\n\n`;
+}
 
 // ---------- horário pedido pelo cliente ----------
 function dataSP(agora = new Date()) {
@@ -150,8 +173,8 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, aparelhos 
       if (ap) a.dados.aparelho = ap;
       if (df) a.dados.defeito = df;
       a.etapa = proxima(a);
-      const ab = `${sorteia(['Oi', 'Olá'])}! Aqui é a ${nomeAtendente(loja)}, da ${loja?.nome || 'K1 Assistência Técnica'} 😊 ${sorteia(['Vou te ajudar com o conserto', 'Já vou cuidar do seu atendimento', 'Pode deixar que eu te ajudo'])}${ap || df ? ` (${[ap, df].filter(Boolean).join(' — ')})` : ''}.`;
-      return { resposta: `${ab}\n${pergunta(a.etapa, a, loja, agora)}`, atendimento: a, humano: false };
+      const ab = `${saudacaoHora(agora)}! Aqui é a ${nomeAtendente(loja)}, da ${loja?.nome || 'K1 Assistência Técnica'} 😊 ${sorteia(['Fique tranquilo(a), vou te ajudar com o conserto', 'Pode contar comigo, já vou cuidar do seu atendimento', 'Que bom que você nos procurou, vou te ajudar'])}${ap || df ? ` (${[ap, df].filter(Boolean).join(' — ')})` : ''}.`;
+      return { resposta: `${ab}\n${df ? '\n' + preDiagnostico(df) : ''}${pergunta(a.etapa, a, loja, agora)}`, atendimento: a, humano: false };
     }
     const r = responder({ texto, modelo, loja, ordens, agora });
     return { resposta: r.resposta, atendimento: null, humano: r.humano, intencao: r.intencao };
@@ -163,11 +186,11 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, aparelhos 
 
   if (intencao === 'humano' && cls.confianca >= 0.6) {
     a.status = 'humano';
-    return { resposta: 'Claro! Já chamei o técnico, ele continua seu atendimento por aqui 👍', atendimento: a, humano: true };
+    return { resposta: 'Claro, com todo prazer! Já chamei o técnico e ele continua seu atendimento por aqui em instantes 👍', atendimento: a, humano: true };
   }
   if (/^(cancela|cancelar|desisto|deixa pra la|nao quero mais)/.test(n)) {
     a.status = 'cancelado';
-    return { resposta: 'Tudo bem, cancelei o agendamento. Se precisar, é só chamar! 🐺', atendimento: a, humano: false };
+    return { resposta: 'Tudo bem, cancelei o agendamento sem problema nenhum. Quando precisar, estaremos aqui de portas abertas para você! 🙏', atendimento: a, humano: false };
   }
   if (PESQUISANDO.test(n)) {
     if (!a.fora.some((f) => f.motivo === 'Só pesquisando')) a.fora.push({ etapa, motivo: 'Só pesquisando' });
@@ -220,8 +243,8 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, aparelhos 
       }
       if (SIM.test(n)) {
         a.status = 'confirmado'; a.etapa = 'concluido';
-        const end = loja?.endereco ? `\n📍 ${loja.endereco}${loja.maps_link ? `\n${loja.maps_link}` : ''}` : '';
-        return { resposta: `Agendado! ✅ Te esperamos ${d.horario_rotulo}.${end}\nTraga o aparelho e o carregador, se tiver. Qualquer coisa é só chamar aqui!`, atendimento: a };
+        const end = loja?.endereco ? `\n\n${localizacaoLoja(loja)}` : '';
+        return { resposta: `Agendado com sucesso, ${d.nome}! ✅ Te esperamos ${d.horario_rotulo}.${/água/.test(d.defeito || '') ? '\n💧 Como o aparelho molhou, se conseguir trazer antes, melhor: a oxidação avança com o tempo.' : ''}${end}\n\n📋 *Para agilizar:*\n• Traga o aparelho e, se tiver, o carregador\n• Se puder, faça backup das fotos e contatos\n• Traga a senha de desbloqueio (ou desative) para testarmos tudo depois do conserto\n\n🛡️ Nossos serviços têm garantia e você recebe a ordem de serviço por aqui.\nQualquer dúvida, é só me chamar. Obrigada pela confiança! 🙏`, atendimento: a };
       }
       if (NAO.test(n)) {
         a.fora.push({ etapa, motivo: 'Mudou o dia' });
@@ -234,8 +257,8 @@ export function conversar({ texto, atendimento, modelo, loja, ordens, aparelhos 
   }
   a.etapa = proxima(a);
   let extra = '';
-  if (etapa === 'defeito') { const est = precoEstimado(loja, d); if (est) extra = `Valor de referência:\n${est}\n\n`; }
+  if (etapa === 'defeito' || (etapa === 'aparelho' && d.defeito && !atendimento.dados?.defeito)) { const est = precoEstimado(loja, d); extra = `Obrigada por explicar, ${d.nome || ''}!\n\n${preDiagnostico(d.defeito)}${est ? `💰 Valor de referência:\n${est}\n\n` : ''}`.replace(', !', '!'); }
   if (etapa === 'urgencia' && d.urgencia === 'urgente') extra = `Entendi, vamos priorizar! ${situacaoHorario(loja?.horarios, agora).texto}\n`;
-  if (etapa === 'abertura') extra = `Prazer, ${d.nome}! `;
+  if (etapa === 'abertura') extra = `Muito prazer, ${d.nome}! 😊 `;
   return { resposta: `${extra}${pergunta(a.etapa, a, loja, agora)}`, atendimento: a, humano: false };
 }

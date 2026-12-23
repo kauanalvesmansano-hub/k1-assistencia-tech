@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Linking } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, Card, Button, Chip, Row } from '../../src/ui';
+import MidiaOS, { apagarMidiaOS } from '../../src/MidiaOS';
 import { C } from '../../src/theme';
 import { sb } from '../../src/supabase';
 import { STATUS, st, num, reais, dataBR } from '../../src/os';
@@ -29,6 +30,7 @@ export default function VerOS() {
   }
   async function excluir() {
     if (!apagar) { setApagar(true); setTimeout(() => setApagar(false), 4000); return; }
+    await apagarMidiaOS(id); // apaga também as fotos e vídeos dessa OS
     await sb.from('ordens').delete().eq('id', id);
     router.back();
   }
@@ -65,6 +67,7 @@ export default function VerOS() {
       <Card><Text style={{ color: C.mut, fontSize: 12 }}>Valor do serviço</Text><Text style={styles.valor}>{reais(o.valor)}</Text>
         <Text style={{ color: C.mut, fontSize: 12, marginTop: 6 }}>Pagamento: {(o.pagamento || []).join(', ') || '—'} · Garantia: {o.garantia || '—'}</Text></Card>
       {o.observacoes ? <Row label="Observações" value={o.observacoes} /> : null}
+      <MidiaOS osId={o.id} />
 
       <Button title="Editar OS" onPress={() => router.push(`/nova-os?id=${o.id}`)} />
       <Button title="Enviar OS completa no WhatsApp" variant="ghost" onPress={whatsManual} />

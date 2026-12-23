@@ -2,7 +2,7 @@
 // Atende como um vendedor experiente e honesto: entende o que o cliente precisa, mostra o aparelho certo,
 // fala do valor (garantia, estado, bateria), contorna objeção sem pressão e fecha separando o aparelho.
 // Nunca inventa estoque, desconto ou urgência: só fala do que está cadastrado no app.
-import { normalizar, sorteia } from './core.js';
+import { normalizar, sorteia, localizacaoLoja, saudacaoHora } from './core.js';
 // defeito = é conserto, não compra
 const DEFEITO = /\b(quebr|trinc|rachad|nao liga|nao carrega|molhou|caiu|tela|display|bateria viciada|descarrega|travando|lento|conserto|consertar|arrumar|reparo|manutencao|defeito|estragou|parou)/;
 const extrairDefeitoSimples = (t) => DEFEITO.test(normalizar(t));
@@ -155,10 +155,10 @@ export function vender({ texto, atendimento, aparelhos, loja, cls }) {
     a.etapa = 'venda_oferta';
     if (achados.length === 1) {
       d.aparelho_id = achados[0].id;
-      return r(`${emVenda ? '' : `${sorteia(['Oi', 'Olá'])}! Aqui é a ${eu}, da ${lojaNome} 😊 Tenho sim!\n\n`}${ficha(achados[0])}\n\nÉ um aparelho muito procurado. Quer que eu separe pra você retirar hoje ou amanhã?`);
+      return r(`${emVenda ? '' : `${saudacaoHora()}! Aqui é a ${eu}, da ${lojaNome} 😊 Tenho sim!\n\n`}${ficha(achados[0])}\n\nÉ um aparelho muito procurado. Quer que eu separe pra você retirar hoje ou amanhã?`);
     }
     d.vitrine = achados.slice(0, 4).map((x) => x.id);
-    return r(`${emVenda ? '' : `Oi! Aqui é a ${eu}, da ${lojaNome} 😊 `}Tenho estas opções:\n${vitrine(achados)}\n\nQual delas te interessa? É só mandar o número.`);
+    return r(`${emVenda ? '' : `${saudacaoHora()}! Aqui é a ${eu}, da ${lojaNome} 😊 `}Tenho estas opções:\n${vitrine(achados)}\n\nQual delas te interessa? É só mandar o número.`);
   }
 
   // pediu um modelo que não está no estoque: sinceridade primeiro, depois alternativas (mesma marca na frente)
@@ -170,7 +170,7 @@ export function vender({ texto, atendimento, aparelhos, loja, cls }) {
     const lista = [...mesmo.sort((x, y) => y.preco - x.preco), ...outros].slice(0, 4);
     d.vitrine = lista.map((x) => x.id); a.etapa = 'venda_oferta';
     const pedidoTxt = `${pedido[1]} ${pedido[2]}`.replace(/\b\w/g, (c) => c.toUpperCase()).replace('Iphone', 'iPhone');
-    return r(`${emVenda ? '' : `${sorteia(['Oi', 'Olá'])}! Aqui é a ${eu}, da ${lojaNome} 😊 `}O *${pedidoTxt}* eu não tenho no momento, vou ser sincera com você 🙏\nMas olha o que tenho agora${mesmo.length ? ' (começando pelos da mesma marca)' : ''}:\n${vitrine(lista)}\n\nAlgum te interessa? Manda o número. Se preferir, eu anoto e o técnico te avisa quando chegar o ${pedidoTxt}.`);
+    return r(`${emVenda ? '' : `${saudacaoHora()}! Aqui é a ${eu}, da ${lojaNome} 😊 `}O *${pedidoTxt}* eu não tenho no momento, vou ser sincera com você 🙏\nMas olha o que tenho agora${mesmo.length ? ' (começando pelos da mesma marca)' : ''}:\n${vitrine(lista)}\n\nAlgum te interessa? Manda o número. Se preferir, eu anoto e o técnico te avisa quando chegar o ${pedidoTxt}.`);
   }
 
   // orçamento informado
@@ -198,14 +198,14 @@ export function vender({ texto, atendimento, aparelhos, loja, cls }) {
   // primeiro contato sem modelo: vitrine + perguntas de vendedor
   const ord = [...estoque].sort((x, y) => x.preco - y.preco);
   d.vitrine = ord.slice(0, 4).map((x) => x.id); a.etapa = 'venda_inicio';
-  return r(`${emVenda ? '' : `${sorteia(['Oi', 'Olá'])}! Aqui é a ${eu}, da ${lojaNome} 😊 `}Temos aparelhos à venda sim! Alguns que estão aqui agora:\n${vitrine(ord)}\n\nPra eu te indicar o melhor: você vai usar mais pra quê (fotos, jogos, trabalho, só WhatsApp)? E até quanto pensa em investir?`);
+  return r(`${emVenda ? '' : `${saudacaoHora()}! Aqui é a ${eu}, da ${lojaNome} 😊 `}Temos aparelhos à venda sim! Alguns que estão aqui agora:\n${vitrine(ord)}\n\nPra eu te indicar o melhor: você vai usar mais pra quê (fotos, jogos, trabalho, só WhatsApp)? E até quanto pensa em investir?`);
 }
 
 function fechar(a, ap, d, loja, eu, r) {
   if (!ap) { a.etapa = 'venda_inicio'; return r('Qual aparelho você quer que eu separe? Me fala o modelo 😊'); }
   const ate = new Date(); ate.setDate(ate.getDate() + 1); ate.setUTCHours(21, 0, 0, 0); // amanhã às 18h (Brasília)
   a.status = 'venda'; a.etapa = 'venda_separado';
-  const end = loja && loja.endereco ? `\n📍 ${loja.endereco}${loja.maps_link ? `\n${loja.maps_link}` : ''}` : '';
+  const end = loja && loja.endereco ? `\n\n${localizacaoLoja(loja)}` : '';
   return r(`Fechado, ${d.nome}! 🎉 Separei o *${nomeAp(ap)}* pra você até *amanhã às 18h*.\n💰 ${reais(ap.preco)} — pagamento: ${(loja && loja.formas_pagamento) || 'Pix, dinheiro e cartão'}.${end}\n\nO técnico já foi avisado e vai deixar tudo pronto. Qualquer dúvida, é só chamar aqui. Obrigada pela confiança! 🙏`,
     { interesse: { nome: d.nome, aparelho_id: ap.id, aparelho_texto: `${nomeAp(ap)} — ${reais(ap.preco)}`, separado_ate: ate.toISOString() } });
 }

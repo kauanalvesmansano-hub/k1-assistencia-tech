@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert, Image, ImageBackground } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system';
-import { Screen, Field, Button, Card, Chip } from '../src/ui';
+import { Screen, Field, Button, Chip } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 import { reais, hoje } from '../src/os';
@@ -12,6 +12,7 @@ import { reais, hoje } from '../src/os';
 // Venda de dispositivos: o técnico cadastra os aparelhos à venda; a IA do WhatsApp oferece aos clientes
 // e separa o aparelho para quem quer comprar (aparece em "Clientes interessados").
 const BALDE = 'pecas-fotos';
+const FUNDO_FORM = require('../assets/fundo.jpg');
 const ESTADOS = ['Novo', 'Seminovo', 'Usado'];
 const VAZIO = { marca: '', modelo: '', memoria: '', cor: '', estado: 'Seminovo', bateria: '', garantia: '90 dias', preco: '', quantidade: '1', observacao: '' };
 const T = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -155,8 +156,8 @@ export default function Vendas() {
       {!lista.length ? <Text style={{ color: C.mut, textAlign: 'center', marginVertical: 10 }}>Nenhum aparelho à venda ainda. Cadastre abaixo e a IA começa a vender no WhatsApp.</Text> : null}
       <Text style={styles.dica}>Toque na foto para trocar · toque no aparelho para editar · segure para apagar · + − estoque</Text>
 
-      <Card>
-        <Text style={styles.h3}>{editando ? 'Editar aparelho' : 'Adicionar aparelho à venda'}</Text>
+      <ImageBackground source={FUNDO_FORM} resizeMode="cover" style={styles.formFundo} imageStyle={{ opacity: 0.28, borderRadius: 18 }}>
+        <Text style={styles.formTitulo}>{editando ? '✏️ Editar aparelho' : '📱 Adicionar aparelho à venda'}</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label="Marca" value={f.marca} onChangeText={set('marca')} placeholder="Apple" /></View>
           <View style={{ flex: 1.4 }}><Field label="Modelo *" value={f.modelo} onChangeText={set('modelo')} placeholder="iPhone 11" /></View>
@@ -177,13 +178,15 @@ export default function Vendas() {
         <Field label="Detalhes para a IA contar ao cliente" value={f.observacao} onChangeText={set('observacao')} placeholder="Revisado, sem marcas de uso, acompanha carregador" />
         <Button title={editando ? 'Salvar alterações' : 'Colocar à venda'} onPress={salvar} />
         {editando ? <Button title="Cancelar edição" variant="ghost" onPress={() => { setEditando(null); setF(VAZIO); }} /> : null}
-      </Card>
+      </ImageBackground>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   msg: { color: C.green, fontWeight: '700', marginBottom: 6 },
+  formFundo: { backgroundColor: '#0c0606', borderRadius: 18, padding: 16, marginBottom: 20, overflow: 'hidden', borderWidth: 1.5, borderColor: C.red, shadowColor: C.red, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 8 },
+  formTitulo: { color: '#fff', fontSize: 18, fontWeight: '900', marginBottom: 10, textShadowColor: C.red, textShadowRadius: 8 },
   box: { backgroundColor: '#3a0a0d', borderRadius: 14, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: C.red },
   interesse: { backgroundColor: C.redDeep, borderRadius: 10, padding: 10, marginTop: 8 },
   h3: { color: C.txt, fontSize: 15, fontWeight: '800', marginBottom: 6 },
