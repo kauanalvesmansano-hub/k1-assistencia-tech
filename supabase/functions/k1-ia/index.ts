@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
   // aparelhos à venda (se a loja usa a Venda Dispositivo)
   const { data: aparelhos } = await sb.from("aparelhos_venda").select("id,marca,modelo,memoria,cor,estado,bateria,garantia,preco,quantidade,observacao,ativo").eq("dono", dono).gt("quantidade", 0).limit(200);
 
+  if (loja) loja._pixUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/k1-pix`;
   const minhas = (ordens || []).filter((o) => soNum(o.telefone).slice(-8) === tel8);
   const r = conversar({ texto, atendimento: ativo, modelo: treinar(frases), loja, ordens: minhas, aparelhos: aparelhos || [] });
 

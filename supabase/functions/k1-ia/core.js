@@ -1,3 +1,4 @@
+import { textoPix } from './pix.js';
 // IA própria da K1 — classificador Naive Bayes treinado com as frases da tabela ia_treino.
 // Não usa nenhuma IA de fora: aprende só com os exemplos que você cadastra.
 
@@ -126,6 +127,8 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
     if (/\b(minha os|ordem de servico|numero da os|os \d+|(ta|esta|ficou|ja ta) pronto|ficou pronta|ja posso buscar|posso buscar)\b/.test(n)) { intencao = 'status_os'; confianca = 0.9; }
     else if (/\b(parcel|cartao|credito|debito|pix|forma de pagamento|pagar)\b/.test(n)) { intencao = 'pagamento'; confianca = 0.9; }
   }
+  // perguntou do Pix (chave, se aceita, como paga): sempre vai para pagamento
+  if (!ATALHO[n] && /\bpix\b/.test(n) && !['status_os'].includes(intencao)) { intencao = 'pagamento'; confianca = 1; }
   const L = loja || {};
   const eu = nomeAtendente(L), loj = L.nome || 'K1 Assistência Técnica';
   // respostas profissionais para o que não é pergunta (emoji, ok, recado, elogio, ofensa)
@@ -156,7 +159,12 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
       const lista = abertas.length ? abertas : (ordens || []).slice(0, 1);
       if (!lista.length) { r = 'Não encontrei nenhuma ordem de serviço com este número de WhatsApp. Se o aparelho foi deixado com outro telefone, me diga o número da OS ou o nome de quem deixou.'; humano = false; break; }
       r = lista.slice(0, 3).map((o) => `📱 *OS #${num(o.numero)}* — ${(o.marca || '') + ' ' + o.aparelho}\nStatus: ${NOME_ST[o.status] || o.status}${o.status === 'realizado' && +o.valor ? `\nValor: ${reais(o.valor)}` : ''}${o.realizados && ['realizado', 'entregue'].includes(o.status) ? `\nServiço: ${o.realizados}` : ''}`).join('\n\n');
-      if (lista.some((o) => o.status === 'realizado')) r += `\n\nPode vir buscar! ${H.texto}`;
+      if (lista.some((o) => o.status === 'realizado')) {
+        r += `\n\nPode vir buscar! ${H.texto}`;
+        const pronta = lista.find((o) => o.status === 'realizado' && +o.valor > 0);
+        const pix = pronta ? textoPix(L, +pronta.valor, `OS${pronta.numero}`) : '';
+        if (pix) r += `\n\nSe preferir já deixar pago, é só usar o Pix:\n${pix}`;
+      }
       break;
     }
     case 'preco': {
@@ -168,7 +176,16 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
       break;
     }
     case 'garantia': r = `Todos os nossos serviços têm garantia${L.info_extra ? '. ' + L.info_extra : ' de 90 dias'} 🛡️ Se aparecer qualquer problema relacionado ao serviço feito, é só trazer o aparelho com a ordem de serviço que resolvemos sem custo.`; break;
-    case 'pagamento': r = `Formas de pagamento: ${L.formas_pagamento || 'Pix, dinheiro e cartão'}.`; break;
+    case 'pagamento': {
+      const formas = L.formas_pagamento || 'Pix, dinheiro e cartão';
+      if (/\bpix\b/.test(n)) {
+        const pix = textoPix(L, 0, '');
+        r = pix ? `Aceitamos Pix sim, com todo prazer! 😊\n🔑 Chave Pix: *${L.pix_chave}*${L.pix_nome ? ` (${L.pix_nome})` : ''}\n\nQuando o serviço ou a compra estiver fechado, eu já te mando o código Pix com o valor certinho para você só copiar e colar. Também aceitamos: ${formas}.`
+          : `Aceitamos Pix sim, com todo prazer! 😊 Vou pedir ao técnico para te passar a chave Pix certinha. Também aceitamos: ${formas}.`;
+        if (!pix) humano = true;
+      } else r = `Aceitamos: *${formas}* 😊 Fique à vontade para escolher a forma que for melhor para você.`;
+      break;
+    }
     case 'agradecimento': r = sorteia(['Imagina! Qualquer coisa é só chamar 😊', 'Por nada! Estamos à disposição 🐺', 'Eu que agradeço! Precisando, é só me chamar.']); break;
     case 'humano': r = sorteia(['Claro! Já avisei o técnico, ele te responde por aqui assim que puder 👍', 'Pode deixar, já chamei o técnico pra falar com você 😉']); humano = true; break;
     default: r = MENU;

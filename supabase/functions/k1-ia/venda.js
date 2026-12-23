@@ -3,6 +3,7 @@
 // fala do valor (garantia, estado, bateria), contorna objeção sem pressão e fecha separando o aparelho.
 // Nunca inventa estoque, desconto ou urgência: só fala do que está cadastrado no app.
 import { normalizar, sorteia, localizacaoLoja, saudacaoHora } from './core.js';
+import { textoPix } from './pix.js';
 // defeito = é conserto, não compra
 const DEFEITO = /\b(quebr|trinc|rachad|nao liga|nao carrega|molhou|caiu|tela|display|bateria|descarrega|travando|lento|conserto|consertar|arrumar|reparo|manutencao|defeito|estragou|parou|troca (de |da |do |o |a )?(bateria|tela|vidro|conector|camera|alto falante|botao)|conector|esquent|oxid)/;
 // acessórios (capinha, película...): não estão no estoque de aparelhos, então o técnico responde
@@ -116,7 +117,11 @@ export function vender({ texto, atendimento, aparelhos, loja, cls }) {
     a.status = 'cancelado';
     return r(`Tudo bem${nome}, sem problema nenhum! 🙏 Fico à disposição. Quando quiser, é só me chamar aqui que eu te mostro as opções de novo.`);
   }
-  if (PAGAR.test(n)) return r(`Aqui você pode pagar com: *${pagamento}*.${escolhido() ? `\n\nO ${nomeAp(escolhido())} sai por *${reais(escolhido().preco)}*.` : ''}\nQuer que eu já separe pra você?`);
+  if (PAGAR.test(n)) {
+    const ap = escolhido();
+    const pix = /\bpix\b/.test(n) && loja && loja.pix_chave;
+    return r(`${pix ? 'Aceitamos Pix sim, com todo prazer! 😊 ' : ''}Aqui você pode pagar com: *${pagamento}*.${ap ? `\n\nO ${nomeAp(ap)} sai por *${reais(ap.preco)}*.` : ''}${pix ? '\nAssim que você fechar, eu já te mando o código Pix com o valor certinho.' : ''}\nQuer que eu já separe pra você?`);
+  }
   if (GARANTIA.test(n) && escolhido()) return r(`O ${nomeAp(escolhido())} tem ${escolhido().garantia ? `*garantia de ${escolhido().garantia}*` : 'garantia da loja'} 🛡️ e é ${escolhido().estado.toLowerCase()}. Qualquer coisa, você tem a gente aqui pra te atender. Posso separar ele pra você?`);
   if (FOTO.test(n) && !achados.length) {
     a.status = 'humano';
@@ -211,6 +216,7 @@ function fechar(a, ap, d, loja, eu, r) {
   const ate = new Date(); ate.setDate(ate.getDate() + 1); ate.setUTCHours(21, 0, 0, 0); // amanhã às 18h (Brasília)
   a.status = 'venda'; a.etapa = 'venda_separado';
   const end = loja && loja.endereco ? `\n\n${localizacaoLoja(loja)}` : '';
-  return r(`Fechado, ${d.nome}! 🎉 Separei o *${nomeAp(ap)}* pra você até *amanhã às 18h*.\n💰 ${reais(ap.preco)} — pagamento: ${(loja && loja.formas_pagamento) || 'Pix, dinheiro e cartão'}.${end}\n\nO técnico já foi avisado e vai deixar tudo pronto. Qualquer dúvida, é só chamar aqui. Obrigada pela confiança! 🙏`,
+  const pix = textoPix(loja, ap.preco, `VENDA${String(ap.id || '').replace(/-/g, '').slice(0, 8)}`);
+  return r(`Fechado, ${d.nome}! 🎉 Separei o *${nomeAp(ap)}* pra você até *amanhã às 18h*.\n💰 ${reais(ap.preco)} — pagamento: ${(loja && loja.formas_pagamento) || 'Pix, dinheiro e cartão'}.${end}\n\nO técnico já foi avisado e vai deixar tudo pronto. Qualquer dúvida, é só chamar aqui. Obrigada pela confiança! 🙏${pix ? `\n\nSe quiser já garantir pelo Pix:\n${pix}` : ''}`,
     { interesse: { nome: d.nome, aparelho_id: ap.id, aparelho_texto: `${nomeAp(ap)} — ${reais(ap.preco)}`, separado_ate: ate.toISOString() } });
 }

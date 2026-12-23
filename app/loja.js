@@ -5,7 +5,7 @@ import { Screen, Field, Button, Card, Chip } from '../src/ui';
 import { C } from '../src/theme';
 import { sb } from '../src/supabase';
 
-const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true, responder_audio: true, avisos_audio: false, formas_pagamento: 'Pix, dinheiro e cartão', atendente_nome: 'Júlia', voz: 'feminina', atender_ligacao: true,
+const VAZIO = { nome: 'K1 Assistência Técnica', endereco: '', horario: '', maps_link: '', robo_url: '', tabela_precos: '', info_extra: '', ia_ligada: true, avisos_ligados: true, responder_audio: true, avisos_audio: false, formas_pagamento: 'Pix, dinheiro e cartão', pix_chave: '', pix_nome: '', pix_cidade: '', atendente_nome: 'Júlia', voz: 'feminina', atender_ligacao: true,
   horarios: { seg: '08:00-18:00', ter: '08:00-18:00', qua: '08:00-18:00', qui: '08:00-18:00', sex: '08:00-18:00', sab: '08:00-12:00', dom: '' } };
 const ROBO = 'https://k1-robo-whatsapp.onrender.com';
 const DIAS = [['seg', 'Segunda'], ['ter', 'Terça'], ['qua', 'Quarta'], ['qui', 'Quinta'], ['sex', 'Sexta'], ['sab', 'Sábado'], ['dom', 'Domingo']];
@@ -104,6 +104,11 @@ export default function Loja() {
       ))}
       <Field label="Tabela de preços" value={l.tabela_precos} onChangeText={set('tabela_precos')} multiline placeholder={'Troca de tela Galaxy A12: R$ 250\nBateria iPhone 11: R$ 180'} />
       <Field label="Formas de pagamento" value={l.formas_pagamento} onChangeText={set('formas_pagamento')} placeholder="Pix, dinheiro e cartão (até 3x)" />
+      <Text style={{ color: '#fff', fontWeight: 'bold', marginTop: 14 }}>💠 Pix da loja</Text>
+      <Text style={{ color: C.mut, fontSize: 12, marginBottom: 4 }}>A IA manda o Pix copia e cola com o valor certo e o QR Code para o cliente (venda de aparelho, OS pronta ou quando ele perguntar). O dinheiro cai direto na sua conta, sem taxa. Celular: coloque com DDD, ex.: (44) 99999-9999.</Text>
+      <Field label="Chave Pix (CPF, CNPJ, celular, e-mail ou aleatória)" value={l.pix_chave || ''} onChangeText={set('pix_chave')} autoCapitalize="none" placeholder="(44) 99999-9999" maxLength={77} />
+      <Field label="Nome de quem recebe (igual no banco)" value={l.pix_nome || ''} onChangeText={set('pix_nome')} placeholder="João da Silva" maxLength={60} />
+      <Field label="Cidade" value={l.pix_cidade || ''} onChangeText={set('pix_cidade')} placeholder="Maringá" maxLength={40} />
       <Field label="Outras informações (garantia, etc.)" value={l.info_extra} onChangeText={set('info_extra')} multiline />
       {msg ? <Text style={{ color: C.green }}>{msg}</Text> : null}
       <Button title="Salvar" onPress={salvar} />
