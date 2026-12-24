@@ -81,6 +81,14 @@ export function vender({ texto, atendimento, aparelhos, loja, cls }) {
   const achados = acharAparelhos(texto, estoque);
   const temDefeito = !!extrairDefeitoSimples(texto);
 
+  // cliente quer VENDER o aparelho dele para a loja: quem avalia é o técnico
+  if (!emVenda && !temDefeito && /\b(vender (o |um |meu |minha |o meu )?(celular|aparelho|iphone|samsung|galaxy|moto|xiaomi|redmi)|quero vender|queria vender|gostaria de vender|voces compram|vcs compram|compram (celular|aparelho|usado)|compra (celular|aparelho) usado|pegam (celular|aparelho) usado|aceita (meu |o meu )?(celular|aparelho) (na troca|como parte)|dar (meu |o meu )?(celular|aparelho) (na troca|de entrada))\b/.test(n)) {
+    return { resposta: `${saudacaoHora()}! Aqui é a ${(loja && String(loja.atendente_nome || '').trim()) || 'Júlia'} 😊 Que bom que pensou na gente! A avaliação para compra ou troca de aparelho usado é feita pelo técnico, porque depende do modelo, do estado e da bateria. Já chamei ele: se puder, mande aqui o *modelo*, a *memória* e umas *fotos* do aparelho (frente, traseira e ligado), que ele te passa uma proposta 🙏`, atendimento: null, humano: true };
+  }
+  // acessório (capinha, película, fone...): não está no estoque de aparelhos, o técnico responde
+  if (!emVenda && ACESSORIO.test(n) && !/\b(quebr|nao funciona|parou|estragou|defeito|nao carrega|trinc)/.test(n) && /\b(tem|vende|vendem|vcs|voces|quanto|preco|valor|compr|coloca|colocam|instala)/.test(n)) {
+    return { resposta: `${saudacaoHora()}! Aqui é a ${(loja && String(loja.atendente_nome || '').trim()) || 'Júlia'} 😊 Sobre acessórios, vou confirmar agora com o técnico o que temos disponível e o valor, para te passar a informação certinha. Ele te responde aqui em instantes! 🙏`, atendimento: null, humano: true };
+  }
   if (!emVenda) {
     const querComprar = (QUER_COMPRAR.test(n) || (cls?.intencao === 'comprar_aparelho' && cls.confianca >= 0.6)) && !temDefeito;
     const precoDeAparelho = !temDefeito && achados.length && (cls?.intencao === 'preco' || /\b(quanto|valor|preco)\b/.test(n));

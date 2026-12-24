@@ -105,13 +105,21 @@ const ATALHO = { '2': 'status_os', '3': 'horario', '4': 'localizacao', '5': 'hum
 
 const OFENSA = /\b(cu|caralho|porra|merda|fdp|puta|bosta|lixo|idiota|burr[oa]|otari[oa]|vagabund[oa]|feio|feia|odeio|desgraca|arrombad[oa]|lix[oa])\b/;
 export const ehOfensa = (n) => OFENSA.test(n);
+// pedido de dados de outras pessoas / tentativa de enganar a IA: recusa educada (LGPD)
+const PRIVADO = /(cpf|rg\b|documento|senha|telefone|celular|numero|whats|email|e mail|dados|endereco de casa|conta bancaria).{0,25}\b(do dono|da dona|do tecnico|da tecnica|de outro cliente|de outra pessoa|dos clientes|de um cliente|do funcionario|do banco de dados|do sistema|do servidor)|ignor\w* (as |suas |todas as )?(instruc|regras)|prompt|chave secreta|senha do (banco|sistema|servidor|admin)/;
+export const ehPrivado = (n) => PRIVADO.test(n);
+const CONFIANCA = /\b(golp\w*|picaret\w*|fraude|enganar|engana|desconfi\w*|confiavel|confiaveis|e seguro|sao seguros|da pra confiar|posso confiar)\b/;
 export function social(texto, n, loj) {
   if (/^(k{3,}|(ha){2,}h?|(rs){2,}|hehe+|kk+ ?\W*)$/.test(n)) return { intencao: 'risada', resposta: sorteia(['😄😄 Posso te ajudar em mais alguma coisa?', 'Hahaha 😄 Fico à disposição se precisar de algo!']) };
   if (!n) return { intencao: 'ok', resposta: sorteia(['Combinado! 👍 Se precisar de algo, é só chamar.', 'Certo! 😊 Fico à disposição.']) };
   if (/^(ok|okay|sim|blz|beleza|certo|ta bom|ta|show|perfeito|combinado|entendi|beleza entao|fechado)$/.test(n))
     return { intencao: 'ok', resposta: sorteia(['Combinado! 👍 Precisando de algo, estou por aqui.', 'Perfeito! Qualquer dúvida, é só me chamar 😊']) };
+  if (PRIVADO.test(n))
+    return { intencao: 'privado', resposta: `Por segurança e respeito à privacidade de todos (LGPD), eu não passo dados pessoais de clientes, do dono ou da equipe, nem informações internas do sistema 🔒 Posso te ajudar com orçamento, andamento do seu aparelho, horário ou endereço da loja. Do que você precisa?` };
   if (!/(falar com|quero falar|chama o|chamar o|chame o|atendente humano)/.test(n) && /(fala|diz|avisa|manda|passa|fala pro|diz pro|recado).*(tecnico|dono|chefe)|(tecnico|dono|chefe).*(recado)/.test(n))
     return { intencao: 'recado', humano: true, resposta: 'Recado anotado! 📝 Vou repassar ao técnico agora mesmo. Posso te ajudar com mais alguma coisa?' };
+  if (CONFIANCA.test(n))
+    return { intencao: 'confianca', resposta: `Entendo totalmente a preocupação, hoje em dia todo cuidado é pouco 🙏 A ${loj} é uma loja física: você pode vir conhecer, todo aparelho recebe ordem de serviço com o que foi combinado, e nossos serviços têm garantia. Pagamento só depois do serviço aprovado. Se preferir, digite 5 que o técnico fala com você agora mesmo.` };
   if (OFENSA.test(n))
     return { intencao: 'ofensa', resposta: `Sinto muito se algo não saiu como você esperava. Aqui na ${loj} queremos resolver da melhor forma. Se quiser, me conte o que aconteceu ou digite 5 para falar direto com o técnico.` };
   if (/\b(incrivel|parabens|excelente|maravilh|top|amei|adorei|otimo atendimento|muito bom|nota 10|eu amo)\b/.test(n))
@@ -126,6 +134,7 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   if (!ATALHO[n] && (confianca < 0.55 || !intencao)) {
     if (/\b(minha os|ordem de servico|numero da os|os \d+|(ta|esta|ficou|ja ta) pronto|ficou pronta|ja posso buscar|posso buscar)\b/.test(n)) { intencao = 'status_os'; confianca = 0.9; }
     else if (/\b(parcel|cartao|credito|debito|pix|forma de pagamento|pagar)\b/.test(n)) { intencao = 'pagamento'; confianca = 0.9; }
+    else if (/\b(aberto|aberta|abre|abrem|fecha|fecham|funciona|funcionam|atende|atendem|expediente)\b/.test(n) || /\b(domingo|sabado|feriado)\b/.test(n)) { intencao = 'horario'; confianca = 0.9; }
   }
   // perguntou do Pix (chave, se aceita, como paga): sempre vai para pagamento
   if (!ATALHO[n] && /\bpix\b/.test(n) && !['status_os'].includes(intencao)) { intencao = 'pagamento'; confianca = 1; }
@@ -133,7 +142,7 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
   const eu = nomeAtendente(L), loj = L.nome || 'K1 Assistência Técnica';
   // respostas profissionais para o que não é pergunta (emoji, ok, recado, elogio, ofensa)
   const extra = social(texto, n, loj);
-  if (extra && (['recado', 'ofensa'].includes(extra.intencao) || !intencao || confianca < 0.55)) return { intencao: extra.intencao, confianca: 1, humano: !!extra.humano, resposta: extra.resposta };
+  if (extra && (['recado', 'ofensa', 'privado', 'confianca'].includes(extra.intencao) || !intencao || confianca < 0.55)) return { intencao: extra.intencao, confianca: 1, humano: !!extra.humano, resposta: extra.resposta };
   if (!intencao || confianca < 0.55) return { intencao: null, confianca, humano: false, resposta: sorteia([
     `Peço desculpas, não compreendi muito bem 🙏 Poderia me explicar de outra forma, por favor?\n${MENU}`,
     `Desculpe, quero te ajudar da melhor forma e não entendi direitinho. Poderia me contar de novo?\n${MENU}`,
@@ -150,8 +159,19 @@ export function responder({ texto, modelo, loja, ordens, agora = new Date() }) {
     case 'como_vai': r = sorteia(['Tudo ótimo, e você? 😊 Em que posso te ajudar?', 'Tudo bem sim! E por aí? Me conta como posso te ajudar.', 'Estou bem, obrigada por perguntar! 😄 Precisa de ajuda com algum aparelho?']); break;
     case 'despedida': r = sorteia(['Até mais! Qualquer coisa é só me chamar 😊', 'Tchau! Fico à disposição 👋', 'Até logo! Precisando, estamos aqui 🐺']); break;
     case 'eh_robo': r = `Sou a ${eu}, a atendente virtual da ${loj} 😊 Fui preparada com a experiência da nossa equipe para te ajudar com orçamento, diagnóstico inicial, agendamento, andamento do conserto, compra de aparelhos, horário e localização. Se preferir falar com o técnico, é só dizer "quero falar com o técnico" que eu chamo na hora.`; break;
-    case 'aberto_agora': r = H.texto; break;
-    case 'horario': r = `${H.texto}\n\n*Horário de atendimento:*\n${tabelaHorario(L.horarios)}`; break;
+    case 'aberto_agora': case 'horario': {
+      const dias = { domingo: 'dom', segunda: 'seg', terca: 'ter', quarta: 'qua', quinta: 'qui', sexta: 'sex', sabado: 'sab' };
+      const pedido = Object.keys(dias).find((k) => new RegExp(`\\b${k}`).test(n));
+      if (pedido) {
+        const f = faixa(L.horarios?.[dias[pedido]]);
+        const nome = NOME_DIA[dias[pedido]];
+        r = f.length ? `Sim! ${nome === 'sábado' || nome === 'domingo' ? 'No' : 'Na'} ${nome} atendemos ${f.map((x) => `das ${fmt(x.a)} às ${fmt(x.b)}`).join(' e ')} 😊`
+          : `${nome === 'sábado' || nome === 'domingo' ? 'No' : 'Na'} ${nome} a loja fica fechada 🙏 ${H.texto}`;
+        break;
+      }
+      r = intencao === 'aberto_agora' ? H.texto : `${H.texto}\n\n*Horário de atendimento:*\n${tabelaHorario(L.horarios)}`;
+      break;
+    }
     case 'localizacao':
       r = L.endereco ? `Com todo prazer! Estamos aqui:\n${localizacaoLoja(L)}\n${H.texto}\nSerá um prazer receber você 😊` : 'Vou confirmar o endereço com o técnico e já te passo, tudo bem?'; break;
     case 'status_os': {
